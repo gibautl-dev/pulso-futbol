@@ -1,0 +1,83 @@
+import Link from "next/link";
+import {
+  IconComparador,
+  IconDatos,
+  IconIA,
+  IconPlantel,
+  IconRivales,
+  IconVideo,
+} from "./Icons";
+
+const NAV = [
+  { href: "/plantel", label: "Plantel", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
+  { href: "/clips", label: "Video etiquetado", icon: IconVideo, match: (p: string) => p === "/" || p.startsWith("/clips") || p.startsWith("/player") },
+  { href: "/perfil?id=gk-1", label: "Datos y carga", icon: IconDatos, match: (p: string) => p.startsWith("/perfil") },
+  { href: "/comparador", label: "Comparador", icon: IconComparador, match: (p: string) => p.startsWith("/comparador") },
+  { href: "/rivales", label: "Rivales", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
+  { href: "/ia", label: "Asistente IA", icon: IconIA, match: (p: string) => p.startsWith("/ia") },
+];
+
+export function AppShell({
+  crumb,
+  crumbCurrent,
+  path,
+  variant = "side",
+  children,
+}: {
+  crumb: string;
+  crumbCurrent: string;
+  path: string;
+  variant?: "side" | "rail";
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="win">
+      <header className="top">
+        <div className="dots" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </div>
+        <div className="brand">
+          <div className="logo" />
+          Pulso Fútbol
+        </div>
+        <div className="crumb">
+          / {crumb} / <b>{crumbCurrent}</b>
+        </div>
+        <div className="pill-proto">Prototipo ilustrativo · Datos de muestra</div>
+        <div className="av" title="Cuerpo técnico">
+          CT
+        </div>
+      </header>
+      <div className="body">
+        {variant === "side" ? (
+          <aside className="side">
+            <h6>MENÚ</h6>
+            {NAV.map((item) => {
+              const on = item.match(path);
+              return (
+                <Link key={item.label} href={item.href} className={`nav-item${on ? " on" : ""}`}>
+                  <item.icon />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </aside>
+        ) : (
+          <aside className="rail">
+            {NAV.map((item) => {
+              const on = item.match(path);
+              return (
+                <Link key={item.label} href={item.href} className={on ? "on" : ""} title={item.label}>
+                  <item.icon />
+                </Link>
+              );
+            })}
+          </aside>
+        )}
+        <div className="main">{children}</div>
+      </div>
+    </div>
+  );
+}

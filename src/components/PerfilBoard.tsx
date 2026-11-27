@@ -1,0 +1,158 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { environment, events, playerById, players, workload } from "@/lib/fixture";
+
+export function PerfilBoard() {
+  const params = useSearchParams();
+  const id = params.get("id") ?? "gk-1";
+  const player = playerById(id) ?? playerById("gk-1")!;
+  const points = workload.filter((w) => w.playerId === player.id);
+  const signals = environment.filter((s) => s.playerId === player.id);
+  const clipCount = events.filter((e) => e.playerId === player.id).length;
+  const maxMin = 120;
+  const loadMax = 1.3;
+
+  const availClass = player.availability === "disponible" ? "lime" : "amb";
+
+  return (
+    <>
+      <div className="flex items-center gap-3.5 flex-wrap">
+        <div
+          className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center text-[20px] font-extrabold text-[#C9C3FF]"
+          style={{ background: "linear-gradient(135deg,#2A2440,#1C1C26)", border: "1px solid #3A3354" }}
+        >
+          {player.shirtNumber}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h1 className="text-[19px] font-bold tracking-tight">
+            {player.displayName} · {player.squad}
+          </h1>
+          <p className="text-[11.5px] text-[#8A8A98] mt-[3px]">
+            Jugador genérico · {player.sampleClub} · {player.positionLabel}
+          </p>
+        </div>
+        <div className="flex gap-1.5 flex-wrap">
+          <span className={`st ${availClass}`}>
+            <i className="w-1.5 h-1.5 rounded-full" style={{ background: player.availability === "disponible" ? "#C8FF3E" : "#FFC46B" }} />
+            {player.availability === "disponible" ? "Disponible" : "A evaluar"}
+          </span>
+          <span className="st lav">{player.minutesLast6} min · últimos 6 partidos</span>
+          <span className={`st ${player.loadIndex >= 1.1 ? "amb" : "lime"}`}>
+            Carga {player.loadLabel}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex gap-1.5 flex-wrap">
+        {players
+          .filter((p) => p.role === "arquero" || p.id === player.id)
+          .map((p) => (
+            <Link key={p.id} href={`/perfil?id=${p.id}`} className={`chip${p.id === player.id ? " on" : ""}`}>
+              {p.displayName}
+            </Link>
+          ))}
+      </div>
+
+      <div className="grid gap-3.5 lg:grid-cols-[1.45fr_1fr] flex-1 min-h-0">
+        <div className="card p-4 flex flex-col min-h-0">
+          <div className="flex justify-between items-center">
+            <h4 className="text-[13px] font-bold">Minutos y carga física · últimos 6 partidos</h4>
+            <div className="flex gap-3 text-[10px] text-[#A9A9B6]">
+              <span>
+                <i className="inline-block w-2 h-2 rounded-[2px] mr-1.5 align-middle bg-[#9E8CFF]" />
+                Minutos
+              </span>
+              <span>
+                <i className="inline-block w-2 h-2 rounded-[2px] mr-1.5 align-middle bg-[#C8FF3E]" />
+                Carga
+              </span>
+            </div>
+          </div>
+          <svg viewBox="0 0 440 220" className="w-full mt-3 flex-1 min-h-[180px]" preserveAspectRatio="xMidYMid meet">
+            <g stroke="#24242E" strokeWidth="1">
+              <line x1="34" x2="430" y1="190" y2="190" />
+              <line x1="34" x2="430" y1="130" y2="130" />
+              <line x1="34" x2="430" y1="70" y2="70" />
+              <line x1="34" x2="430" y1="20" y2="20" />
+            </g>
+            <text x="28" y="194" fontSize="11" fill="#6E6E7C" textAnchor="end">0'</text>
+            <text x="28" y="134" fontSize="11" fill="#6E6E7C" textAnchor="end">40'</text>
+            <text x="28" y="74" fontSize="11" fill="#6E6E7C" textAnchor="end">80'</text>
+            <text x="28" y="24" fontSize="11" fill="#6E6E7C" textAnchor="end">120'</text>
+            {points.map((pt, i) => {
+              const x = 47 + i * ((430 - 47) / Math.max(points.length, 1));
+              const barH = (pt.minutes / maxMin) * 170;
+              const y = 190 - barH;
+              const loadY = 190 - (pt.loadValue / loadMax) * 170;
+              return (
+                <g key={pt.matchId}>
+                  <rect x={x} y={y} width="40" height={barH} rx="7" fill="#9E8CFF" opacity={i === points.length - 1 ? 0.95 : 0.55} />
+                  <text x={x + 20} y={y - 6} fontSize="11" fill="#C9C3FF" textAnchor="middle" fontWeight="700">
+                    {pt.minutes}'
+                  </text>
+                  <text x={x + 20} y="208" fontSize="11" fill="#8A8A98" textAnchor="middle">
+                    P{i + 1}
+                  </text>
+                  <circle cx={x + 20} cy={loadY} r="4.5" fill="#0E0E12" stroke="#C8FF3E" strokeWidth="2.2" />
+                </g>
+              );
+            })}
+            <polyline
+              fill="none"
+              stroke="#C8FF3E"
+              strokeWidth="2.8"
+              points={points
+                .map((pt, i) => {
+                  const x = 47 + i * ((430 - 47) / Math.max(points.length, 1)) + 20;
+                  const loadY = 190 - (pt.loadValue / loadMax) * 170;
+                  return `${x},${loadY}`;
+                })
+                .join(" ")}
+            />
+          </svg>
+          <div className="flex gap-2.5 mt-3">
+            <div className="flex-1 border border-[#24242E] rounded-[9px] px-2.5 py-2 bg-[#121218]">
+              <span className="text-[9.5px] text-[#8A8A98]">Distancia media</span>
+              <b className="block text-[15px] mt-0.5">{player.distanceKm ?? "—"}{player.distanceKm ? " km" : ""}</b>
+            </div>
+            <div className="flex-1 border border-[#24242E] rounded-[9px] px-2.5 py-2 bg-[#121218]">
+              <span className="text-[9.5px] text-[#8A8A98]">Sprints por partido</span>
+              <b className="block text-[15px] mt-0.5">{player.sprintsPerMatch ?? "—"}</b>
+            </div>
+            <div className="flex-1 border border-[#24242E] rounded-[9px] px-2.5 py-2 bg-[#121218]">
+              <span className="text-[9.5px] text-[#8A8A98]">Índice de carga</span>
+              <b className="block text-[15px] mt-0.5" style={{ color: player.loadIndex >= 1.1 ? "#FFC46B" : "#C8FF3E" }}>
+                {player.loadIndex.toString().replace(".", ",")} · {player.loadLabel}
+              </b>
+            </div>
+          </div>
+        </div>
+
+        <div className="card p-4 flex flex-col">
+          <div className="flex justify-between items-center">
+            <h4 className="text-[13px] font-bold">Entorno y agenda</h4>
+            <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold">ÚLTIMOS 14 DÍAS</span>
+          </div>
+          <div className="mt-1">
+            {signals.map((s) => (
+              <div key={s.title} className="flex gap-2.5 py-3 border-b border-[#22222C] last:border-0">
+                <div className="w-7 h-7 rounded-lg flex-none grid place-items-center bg-[#121218] border border-[#2A2A35] text-[11px] text-[#C8FF3E]">
+                  {s.kind === "calendario" ? "📅" : s.kind === "agenda" ? "✈" : s.kind === "medios" ? "☰" : s.kind === "medico" ? "♥" : "●"}
+                </div>
+                <div>
+                  <div className="text-[11.8px] font-semibold leading-snug">{s.title}</div>
+                  <div className="text-[10px] text-[#8A8A98] mt-0.5">{s.subtitle}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <Link href={`/clips?players=${player.id}`} className="cta self-start mt-3">
+            Ver {clipCount} clips de {player.displayName} →
+          </Link>
+        </div>
+      </div>
+    </>
+  );
+}

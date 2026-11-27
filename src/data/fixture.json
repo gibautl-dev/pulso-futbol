@@ -1,0 +1,1394 @@
+{
+  "generatedAt": "2026-11-27T14:16:00-03:00",
+  "notice": "Prototipo ilustrativo · Datos de muestra · Jugadores genéricos",
+  "players": [
+    {
+      "id": "gk-1",
+      "shirtNumber": 1,
+      "displayName": "Arquero #1",
+      "role": "arquero",
+      "positionLabel": "Arquero",
+      "sampleClub": "Club de muestra",
+      "squad": "Plantel mayor",
+      "availability": "disponible",
+      "minutesLast6": 540,
+      "loadIndex": 1.05,
+      "loadLabel": "moderada",
+      "distanceKm": 0.9,
+      "sprintsPerMatch": 4.0,
+      "startsLast6": 6,
+      "initials": "1"
+    },
+    {
+      "id": "gk-12",
+      "shirtNumber": 12,
+      "displayName": "Arquero #12",
+      "role": "arquero",
+      "positionLabel": "Arquero",
+      "sampleClub": "Club de muestra",
+      "squad": "Plantel mayor",
+      "availability": "disponible",
+      "minutesLast6": 360,
+      "loadIndex": 0.86,
+      "loadLabel": "baja",
+      "distanceKm": 0.8,
+      "sprintsPerMatch": 3.0,
+      "startsLast6": 4,
+      "initials": "12"
+    },
+    {
+      "id": "mid-8",
+      "shirtNumber": 8,
+      "displayName": "Volante #8",
+      "role": "volante",
+      "positionLabel": "Volante interno",
+      "sampleClub": "Club de muestra",
+      "squad": "Plantel mayor",
+      "availability": "disponible",
+      "minutesLast6": 540,
+      "loadIndex": 1.1,
+      "loadLabel": "moderada",
+      "distanceKm": 10.8,
+      "sprintsPerMatch": 24.0,
+      "startsLast6": 6,
+      "initials": "8"
+    },
+    {
+      "id": "fwd-9",
+      "shirtNumber": 9,
+      "displayName": "Delantero #9",
+      "role": "delantero",
+      "positionLabel": "Delantero centro",
+      "sampleClub": "Club de muestra",
+      "squad": "Plantel mayor",
+      "availability": "disponible",
+      "minutesLast6": 415,
+      "loadIndex": 1.0,
+      "loadLabel": "moderada",
+      "distanceKm": 9.4,
+      "sprintsPerMatch": 18.0,
+      "startsLast6": 5,
+      "initials": "9"
+    }
+  ],
+  "matches": [
+    {
+      "id": "m-1",
+      "label": "Partido 1",
+      "sequence": 1,
+      "videoPath": "/clips/partido-1.mp4",
+      "durationSeconds": 40.0
+    },
+    {
+      "id": "m-2",
+      "label": "Partido 2",
+      "sequence": 2,
+      "videoPath": "/clips/partido-2.mp4",
+      "durationSeconds": 40.0
+    },
+    {
+      "id": "m-3",
+      "label": "Partido 3",
+      "sequence": 3,
+      "videoPath": "/clips/partido-3.mp4",
+      "durationSeconds": 40.0
+    },
+    {
+      "id": "m-4",
+      "label": "Partido 4",
+      "sequence": 4,
+      "videoPath": "/clips/partido-4.mp4",
+      "durationSeconds": 40.0
+    },
+    {
+      "id": "m-5",
+      "label": "Partido 5",
+      "sequence": 5,
+      "videoPath": "/clips/partido-5.mp4",
+      "durationSeconds": 40.0
+    },
+    {
+      "id": "m-6",
+      "label": "Partido 6",
+      "sequence": 6,
+      "videoPath": "/clips/partido-6.mp4",
+      "durationSeconds": 40.0
+    }
+  ],
+  "events": [
+    {
+      "id": "e-1-01",
+      "matchId": "m-1",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "atajada_primer_palo",
+      "title": "Atajada en primer palo",
+      "detail": "Cierre bajo, centro rasante desde la derecha.",
+      "period": "1T",
+      "matchClock": "08:12",
+      "matchClockSeconds": 492,
+      "videoSeekSeconds": 0.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "primer palo",
+        "centro"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-1-02",
+      "matchId": "m-1",
+      "playerId": "gk-1",
+      "category": "pelota_parada",
+      "action": "marca_zona",
+      "title": "Marca en zona, primer palo",
+      "detail": "Organización de la barrera zonal en córner en contra.",
+      "period": "1T",
+      "matchClock": "16:40",
+      "matchClockSeconds": 1000,
+      "videoSeekSeconds": 5.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "zona",
+        "córner en contra",
+        "primer palo"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-1-03",
+      "matchId": "m-1",
+      "playerId": "gk-1",
+      "category": "pelota_parada",
+      "action": "corner_contra_primer_palo",
+      "title": "Córner en contra al primer palo",
+      "detail": "Balón cerrado al primer palo; el arquero ataja en dos tiempos.",
+      "period": "1T",
+      "matchClock": "16:44",
+      "matchClockSeconds": 1004,
+      "videoSeekSeconds": 10.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "cerrado",
+        "primer palo"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-1-04",
+      "matchId": "m-1",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "distribucion_presion",
+      "title": "Distribución larga bajo presión",
+      "detail": "Salida con el pie, presionado por el delantero rival.",
+      "period": "1T",
+      "matchClock": "28:41",
+      "matchClockSeconds": 1721,
+      "videoSeekSeconds": 15.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "juego con los pies",
+        "bajo presión",
+        "pase largo"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-1-05",
+      "matchId": "m-1",
+      "playerId": "mid-8",
+      "category": "pelota_parada",
+      "action": "corner_favor_cerrado",
+      "title": "Córner a favor, cerrado",
+      "detail": "Ejecución cerrada desde la derecha; busca el área chica.",
+      "period": "2T",
+      "matchClock": "51:20",
+      "matchClockSeconds": 3080,
+      "videoSeekSeconds": 20.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner a favor",
+        "cerrado"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-1-06",
+      "matchId": "m-1",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "salida_aerea",
+      "title": "Salida aérea y control",
+      "detail": "Centro colgado; salida y control para iniciar el contragolpe.",
+      "period": "2T",
+      "matchClock": "63:14",
+      "matchClockSeconds": 3794,
+      "videoSeekSeconds": 25.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "salida aérea",
+        "centro",
+        "bajo presión"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-1-07",
+      "matchId": "m-1",
+      "playerId": "mid-8",
+      "category": "pelota_parada",
+      "action": "tiro_libre_lateral",
+      "title": "Tiro libre lateral",
+      "detail": "Balón abierto al segundo palo desde la banda.",
+      "period": "2T",
+      "matchClock": "74:05",
+      "matchClockSeconds": 4445,
+      "videoSeekSeconds": 30.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "tiro libre",
+        "lateral"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-1-08",
+      "matchId": "m-1",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "atajada_mano_a_mano",
+      "title": "Atajada en mano a mano",
+      "detail": "1 vs 1 tras un desborde; achique y bloqueo con el cuerpo.",
+      "period": "2T",
+      "matchClock": "82:18",
+      "matchClockSeconds": 4938,
+      "videoSeekSeconds": 35.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "mano a mano",
+        "achique"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-2-01",
+      "matchId": "m-2",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "atajada_mano_cambiada",
+      "title": "Atajada a mano cambiada",
+      "detail": "Remate cruzado; estirada a la mano menos hábil.",
+      "period": "1T",
+      "matchClock": "11:06",
+      "matchClockSeconds": 666,
+      "videoSeekSeconds": 0.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "mano cambiada",
+        "remate"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-2-02",
+      "matchId": "m-2",
+      "playerId": "gk-12",
+      "category": "pelota_parada",
+      "action": "corner_contra_abierto",
+      "title": "Córner en contra, abierto",
+      "detail": "Centro abierto al punto penal; puños a despejar.",
+      "period": "1T",
+      "matchClock": "22:33",
+      "matchClockSeconds": 1353,
+      "videoSeekSeconds": 5.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "abierto"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-2-03",
+      "matchId": "m-2",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "distribucion_presion",
+      "title": "Distribución corta bajo presión",
+      "detail": "Pase rasante al volante, con el rival encima.",
+      "period": "1T",
+      "matchClock": "31:50",
+      "matchClockSeconds": 1910,
+      "videoSeekSeconds": 10.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "juego con los pies",
+        "bajo presión",
+        "pase corto"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-2-04",
+      "matchId": "m-2",
+      "playerId": "fwd-9",
+      "category": "pelota_parada",
+      "action": "corner_favor_abierto",
+      "title": "Córner a favor, abierto",
+      "detail": "Ejecución abierta al segundo palo.",
+      "period": "1T",
+      "matchClock": "39:12",
+      "matchClockSeconds": 2352,
+      "videoSeekSeconds": 15.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner a favor",
+        "abierto",
+        "segundo palo"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-2-05",
+      "matchId": "m-2",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "salida_aerea",
+      "title": "Salida con puños",
+      "detail": "Centro desde la izquierda; salida agresiva con puños.",
+      "period": "2T",
+      "matchClock": "51:02",
+      "matchClockSeconds": 3062,
+      "videoSeekSeconds": 20.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "salida aérea",
+        "puños",
+        "bajo presión"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-2-06",
+      "matchId": "m-2",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "penal",
+      "title": "Penal atajado",
+      "detail": "Lado bajo a su derecha; lee la carrera del ejecutante.",
+      "period": "2T",
+      "matchClock": "67:20",
+      "matchClockSeconds": 4040,
+      "videoSeekSeconds": 25.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "penal",
+        "atajada"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-2-07",
+      "matchId": "m-2",
+      "playerId": "gk-12",
+      "category": "pelota_parada",
+      "action": "corner_contra_corto",
+      "title": "Córner en contra, corto",
+      "detail": "Jugada corta en la esquina; el arquero ajusta la marca.",
+      "period": "2T",
+      "matchClock": "73:44",
+      "matchClockSeconds": 4424,
+      "videoSeekSeconds": 30.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "corto"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-2-08",
+      "matchId": "m-2",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "atajada_mano_cambiada",
+      "title": "Atajada a mano cambiada",
+      "detail": "Rebote en el área; estirada final a mano cambiada.",
+      "period": "2T",
+      "matchClock": "81:37",
+      "matchClockSeconds": 4897,
+      "videoSeekSeconds": 35.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "mano cambiada",
+        "rebote"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-3-01",
+      "matchId": "m-3",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "atajada_primer_palo",
+      "title": "Atajada en primer palo",
+      "detail": "Cabezazo al primer palo en un centro lateral.",
+      "period": "1T",
+      "matchClock": "09:48",
+      "matchClockSeconds": 588,
+      "videoSeekSeconds": 0.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "primer palo",
+        "cabezazo"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-3-02",
+      "matchId": "m-3",
+      "playerId": "mid-8",
+      "category": "pelota_parada",
+      "action": "corner_favor_primer_palo",
+      "title": "Córner a favor al primer palo",
+      "detail": "Balón cerrado y rápido al primer palo.",
+      "period": "1T",
+      "matchClock": "18:22",
+      "matchClockSeconds": 1102,
+      "videoSeekSeconds": 5.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner a favor",
+        "primer palo",
+        "cerrado"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-3-03",
+      "matchId": "m-3",
+      "playerId": "fwd-9",
+      "category": "pelota_parada",
+      "action": "tiro_libre_frontal",
+      "title": "Tiro libre frontal",
+      "detail": "Barrera de cuatro; remate raspando el muro.",
+      "period": "1T",
+      "matchClock": "27:15",
+      "matchClockSeconds": 1635,
+      "videoSeekSeconds": 10.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "tiro libre",
+        "frontal",
+        "barrera"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-3-04",
+      "matchId": "m-3",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "salida_aerea",
+      "title": "Centro cortado",
+      "detail": "Salida aérea para cortar un centro al segundo palo.",
+      "period": "1T",
+      "matchClock": "27:40",
+      "matchClockSeconds": 1660,
+      "videoSeekSeconds": 15.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "salida aérea",
+        "centro",
+        "segundo palo"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-3-05",
+      "matchId": "m-3",
+      "playerId": "gk-1",
+      "category": "pelota_parada",
+      "action": "corner_contra_segundo_palo",
+      "title": "Córner en contra al segundo palo",
+      "detail": "Balón colgado atrás; despeje de puños en el segundo palo.",
+      "period": "2T",
+      "matchClock": "58:11",
+      "matchClockSeconds": 3491,
+      "videoSeekSeconds": 20.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "segundo palo"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-3-06",
+      "matchId": "m-3",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "atajada_mano_a_mano",
+      "title": "Atajada en mano a mano",
+      "detail": "Cara a cara tras un pase en profundidad.",
+      "period": "2T",
+      "matchClock": "66:03",
+      "matchClockSeconds": 3963,
+      "videoSeekSeconds": 25.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "mano a mano"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-3-07",
+      "matchId": "m-3",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "distribucion_presion",
+      "title": "Distribución larga precisa",
+      "detail": "Cambio de frente para iniciar la transición.",
+      "period": "2T",
+      "matchClock": "74:22",
+      "matchClockSeconds": 4462,
+      "videoSeekSeconds": 30.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "juego con los pies",
+        "pase largo",
+        "transición"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-3-08",
+      "matchId": "m-3",
+      "playerId": "fwd-9",
+      "category": "pelota_parada",
+      "action": "tiro_libre_frontal",
+      "title": "Remate desde media distancia",
+      "detail": "Cierre de la jugada de pelota parada, remate desviado.",
+      "period": "2T",
+      "matchClock": "84:30",
+      "matchClockSeconds": 5070,
+      "videoSeekSeconds": 35.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "tiro libre",
+        "frontal",
+        "remate"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-4-01",
+      "matchId": "m-4",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "atajada_primer_palo",
+      "title": "Atajada en primer palo",
+      "detail": "Centro rasante; bloqueo en el primer palo.",
+      "period": "1T",
+      "matchClock": "12:08",
+      "matchClockSeconds": 728,
+      "videoSeekSeconds": 0.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "primer palo",
+        "centro"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-4-02",
+      "matchId": "m-4",
+      "playerId": "mid-8",
+      "category": "pelota_parada",
+      "action": "corner_favor_corto",
+      "title": "Córner a favor, corto",
+      "detail": "Jugada corta ensayada; devolución al ejecutante.",
+      "period": "1T",
+      "matchClock": "21:55",
+      "matchClockSeconds": 1315,
+      "videoSeekSeconds": 5.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner a favor",
+        "corto"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-4-03",
+      "matchId": "m-4",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "distribucion_presion",
+      "title": "Distribución larga precisa",
+      "detail": "Salida limpia, busca al volante entre líneas.",
+      "period": "1T",
+      "matchClock": "28:41",
+      "matchClockSeconds": 1721,
+      "videoSeekSeconds": 10.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "juego con los pies",
+        "pase largo"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-4-04",
+      "matchId": "m-4",
+      "playerId": "gk-1",
+      "category": "pelota_parada",
+      "action": "corner_contra_cerrado",
+      "title": "Córner en contra, cerrado",
+      "detail": "Balón cerrado al primer palo; el arquero grita la zona.",
+      "period": "1T",
+      "matchClock": "36:18",
+      "matchClockSeconds": 2178,
+      "videoSeekSeconds": 15.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "cerrado",
+        "primer palo",
+        "pérdida de referencia"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-4-05",
+      "matchId": "m-4",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "salida_aerea",
+      "title": "Salida aérea y control",
+      "detail": "Centro desde la derecha, bajo presión; control y salida.",
+      "period": "2T",
+      "matchClock": "63:14",
+      "matchClockSeconds": 3794,
+      "videoSeekSeconds": 20.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "salida aérea",
+        "centro",
+        "derecha",
+        "bajo presión"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-4-06",
+      "matchId": "m-4",
+      "playerId": "mid-8",
+      "category": "arqueros",
+      "action": "distribucion_presion",
+      "title": "Transición defensa-ataque",
+      "detail": "El arquero suelta rápido al volante #8.",
+      "period": "2T",
+      "matchClock": "74:22",
+      "matchClockSeconds": 4462,
+      "videoSeekSeconds": 25.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "transición",
+        "juego con los pies"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-4-07",
+      "matchId": "m-4",
+      "playerId": "fwd-9",
+      "category": "pelota_parada",
+      "action": "corner_favor_segundo_palo",
+      "title": "Córner a favor al segundo palo",
+      "detail": "Envío largo al segundo palo, cabezazo desviado.",
+      "period": "2T",
+      "matchClock": "79:50",
+      "matchClockSeconds": 4790,
+      "videoSeekSeconds": 30.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner a favor",
+        "segundo palo"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-4-08",
+      "matchId": "m-4",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "atajada_mano_cambiada",
+      "title": "Atajada a mano cambiada",
+      "detail": "Remate cruzado del Arquero #12 en el tramo final (muestra).",
+      "period": "2T",
+      "matchClock": "81:37",
+      "matchClockSeconds": 4897,
+      "videoSeekSeconds": 35.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "mano cambiada"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-5-01",
+      "matchId": "m-5",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "penal",
+      "title": "Penal atajado",
+      "detail": "Arquero #1 adivina el lado izquierdo y desvía al córner.",
+      "period": "1T",
+      "matchClock": "14:02",
+      "matchClockSeconds": 842,
+      "videoSeekSeconds": 0.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "penal",
+        "atajada"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-5-02",
+      "matchId": "m-5",
+      "playerId": "gk-1",
+      "category": "pelota_parada",
+      "action": "corner_contra_primer_palo",
+      "title": "Córner en contra al primer palo",
+      "detail": "Tras el penal; balón al primer palo, despeje incompleto.",
+      "period": "1T",
+      "matchClock": "14:20",
+      "matchClockSeconds": 860,
+      "videoSeekSeconds": 5.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "primer palo",
+        "pérdida de referencia"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-5-03",
+      "matchId": "m-5",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "salida_aerea",
+      "title": "Salida aérea bajo presión",
+      "detail": "Segundo centro seguido; sale y queda corto el despeje.",
+      "period": "1T",
+      "matchClock": "14:26",
+      "matchClockSeconds": 866,
+      "videoSeekSeconds": 10.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "salida aérea",
+        "bajo presión",
+        "pérdida de referencia"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-5-04",
+      "matchId": "m-5",
+      "playerId": "gk-1",
+      "category": "pelota_parada",
+      "action": "marca_zona",
+      "title": "Marca en zona, segundo palo",
+      "detail": "Ajuste de marcas tras el rebote del córner.",
+      "period": "1T",
+      "matchClock": "14:30",
+      "matchClockSeconds": 870,
+      "videoSeekSeconds": 15.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "zona",
+        "segundo palo"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-5-05",
+      "matchId": "m-5",
+      "playerId": "mid-8",
+      "category": "pelota_parada",
+      "action": "corner_favor_cerrado",
+      "title": "Córner a favor, cerrado",
+      "detail": "Nueva ejecución cerrada, busca el primer palo.",
+      "period": "2T",
+      "matchClock": "55:41",
+      "matchClockSeconds": 3341,
+      "videoSeekSeconds": 20.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner a favor",
+        "cerrado"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-5-06",
+      "matchId": "m-5",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "atajada_primer_palo",
+      "title": "Atajada en primer palo",
+      "detail": "Tiro colocado al palo cercano, respuesta rápida.",
+      "period": "2T",
+      "matchClock": "69:08",
+      "matchClockSeconds": 4148,
+      "videoSeekSeconds": 25.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "primer palo"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-5-07",
+      "matchId": "m-5",
+      "playerId": "gk-1",
+      "category": "pelota_parada",
+      "action": "tiro_libre_lateral",
+      "title": "Tiro libre lateral",
+      "detail": "Centro al corazón del área, despeje de puños.",
+      "period": "2T",
+      "matchClock": "77:16",
+      "matchClockSeconds": 4636,
+      "videoSeekSeconds": 30.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "tiro libre",
+        "lateral",
+        "salida aérea"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-5-08",
+      "matchId": "m-5",
+      "playerId": "gk-1",
+      "category": "arqueros",
+      "action": "atajada_mano_a_mano",
+      "title": "Atajada en mano a mano",
+      "detail": "Último ataque rival; achique y tapada.",
+      "period": "2T",
+      "matchClock": "88:02",
+      "matchClockSeconds": 5282,
+      "videoSeekSeconds": 35.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "mano a mano"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-6-01",
+      "matchId": "m-6",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "distribucion_presion",
+      "title": "Distribución larga precisa",
+      "detail": "Arquero #12 cambia el juego con un pase de 50 m.",
+      "period": "1T",
+      "matchClock": "07:33",
+      "matchClockSeconds": 453,
+      "videoSeekSeconds": 0.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "juego con los pies",
+        "pase largo"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-6-02",
+      "matchId": "m-6",
+      "playerId": "gk-12",
+      "category": "pelota_parada",
+      "action": "corner_contra_abierto",
+      "title": "Córner en contra, abierto",
+      "detail": "Vuelo alto, ataja de puños el centro abierto.",
+      "period": "1T",
+      "matchClock": "19:47",
+      "matchClockSeconds": 1187,
+      "videoSeekSeconds": 5.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "abierto"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-6-03",
+      "matchId": "m-6",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "salida_aerea",
+      "title": "Salida aérea y pase rápido",
+      "detail": "Atrapa y suelta en tres toques para la transición.",
+      "period": "1T",
+      "matchClock": "27:18",
+      "matchClockSeconds": 1638,
+      "videoSeekSeconds": 10.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "salida aérea",
+        "transición"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-6-04",
+      "matchId": "m-6",
+      "playerId": "fwd-9",
+      "category": "pelota_parada",
+      "action": "corner_favor_abierto",
+      "title": "Córner a favor, abierto",
+      "detail": "Ejecución abierta, el delantero no llega.",
+      "period": "1T",
+      "matchClock": "35:55",
+      "matchClockSeconds": 2155,
+      "videoSeekSeconds": 15.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner a favor",
+        "abierto"
+      ],
+      "pressure": false
+    },
+    {
+      "id": "e-6-05",
+      "matchId": "m-6",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "penal",
+      "title": "Penal atajado",
+      "detail": "Manos firmes, remate al medio; el Arquero #12 no se tira.",
+      "period": "2T",
+      "matchClock": "61:09",
+      "matchClockSeconds": 3669,
+      "videoSeekSeconds": 20.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "penal",
+        "atajada"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-6-06",
+      "matchId": "m-6",
+      "playerId": "gk-12",
+      "category": "pelota_parada",
+      "action": "corner_contra_segundo_palo",
+      "title": "Córner en contra al segundo palo",
+      "detail": "Pérdida de referencia en el segundo palo.",
+      "period": "2T",
+      "matchClock": "61:25",
+      "matchClockSeconds": 3685,
+      "videoSeekSeconds": 25.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "córner en contra",
+        "segundo palo",
+        "pérdida de referencia"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-6-07",
+      "matchId": "m-6",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "atajada_primer_palo",
+      "title": "Atajada en primer palo",
+      "detail": "Rebote del córner, tapada en el palo cercano.",
+      "period": "2T",
+      "matchClock": "61:29",
+      "matchClockSeconds": 3689,
+      "videoSeekSeconds": 30.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "primer palo",
+        "rebote"
+      ],
+      "pressure": true
+    },
+    {
+      "id": "e-6-08",
+      "matchId": "m-6",
+      "playerId": "gk-12",
+      "category": "arqueros",
+      "action": "distribucion_presion",
+      "title": "Distribución bajo presión",
+      "detail": "Presionado en su área, encuentra al lateral libre.",
+      "period": "2T",
+      "matchClock": "86:05",
+      "matchClockSeconds": 5165,
+      "videoSeekSeconds": 35.0,
+      "clipDurationSeconds": 5.0,
+      "tags": [
+        "juego con los pies",
+        "bajo presión"
+      ],
+      "pressure": true
+    }
+  ],
+  "metrics": [
+    {
+      "key": "atajadas_pp",
+      "label": "Atajadas por partido",
+      "window": "últimos 6 partidos",
+      "actionFilter": [
+        "atajada_primer_palo",
+        "atajada_mano_cambiada",
+        "atajada_mano_a_mano"
+      ],
+      "values": {
+        "gk-1": {
+          "label": "3,4",
+          "numeric": 3.4
+        },
+        "gk-12": {
+          "label": "2,9",
+          "numeric": 2.9
+        }
+      }
+    },
+    {
+      "key": "salidas_aereas",
+      "label": "Salidas aéreas efectivas",
+      "window": "% sobre intentos",
+      "actionFilter": "salida_aerea",
+      "values": {
+        "gk-1": {
+          "label": "82%",
+          "numeric": 82
+        },
+        "gk-12": {
+          "label": "74%",
+          "numeric": 74
+        }
+      }
+    },
+    {
+      "key": "distribucion",
+      "label": "Distribución larga precisa",
+      "window": "% de pases largos",
+      "actionFilter": "distribucion_presion",
+      "values": {
+        "gk-1": {
+          "label": "61%",
+          "numeric": 61
+        },
+        "gk-12": {
+          "label": "68%",
+          "numeric": 68
+        }
+      }
+    },
+    {
+      "key": "mano_a_mano",
+      "label": "Atajadas en mano a mano",
+      "window": "total del período",
+      "actionFilter": "atajada_mano_a_mano",
+      "values": {
+        "gk-1": {
+          "label": "5",
+          "numeric": 5
+        },
+        "gk-12": {
+          "label": "3",
+          "numeric": 3
+        }
+      }
+    },
+    {
+      "key": "penales",
+      "label": "Penales atajados",
+      "window": "total del período",
+      "actionFilter": "penal",
+      "values": {
+        "gk-1": {
+          "label": "2",
+          "numeric": 2
+        },
+        "gk-12": {
+          "label": "1",
+          "numeric": 1
+        }
+      }
+    },
+    {
+      "key": "minutos",
+      "label": "Minutos y carga reciente",
+      "window": "minutos · carga",
+      "actionFilter": null,
+      "values": {
+        "gk-1": {
+          "label": "540'",
+          "numeric": 540
+        },
+        "gk-12": {
+          "label": "360'",
+          "numeric": 360
+        }
+      }
+    }
+  ],
+  "environment": [
+    {
+      "playerId": "gk-1",
+      "title": "3 partidos en 8 días con su club",
+      "subtitle": "Calendario · densidad alta",
+      "kind": "calendario"
+    },
+    {
+      "playerId": "gk-1",
+      "title": "Viaje corto, llega con 2 días de recuperación",
+      "subtitle": "Agenda · ventana cómoda",
+      "kind": "agenda"
+    },
+    {
+      "playerId": "gk-1",
+      "title": "Prensa local: atajó un penal el fin de semana",
+      "subtitle": "Medios · tono positivo",
+      "kind": "medios"
+    },
+    {
+      "playerId": "gk-1",
+      "title": "Sin molestias reportadas",
+      "subtitle": "Parte médico del club · al día",
+      "kind": "medico"
+    },
+    {
+      "playerId": "gk-1",
+      "title": "Próxima fecha FIFA en 12 días",
+      "subtitle": "Agenda · ventana de convocatoria abierta",
+      "kind": "agenda"
+    },
+    {
+      "playerId": "gk-1",
+      "title": "Titular en los 6 partidos de la muestra",
+      "subtitle": "Club · rol estable",
+      "kind": "club"
+    },
+    {
+      "playerId": "gk-12",
+      "title": "2 partidos en 10 días con su club",
+      "subtitle": "Calendario · densidad media",
+      "kind": "calendario"
+    },
+    {
+      "playerId": "gk-12",
+      "title": "Viaje largo 2 días antes de la fecha FIFA",
+      "subtitle": "Agenda · llega con 1 día de recuperación",
+      "kind": "agenda"
+    },
+    {
+      "playerId": "gk-12",
+      "title": "Prensa local: destacaron su juego con el pie",
+      "subtitle": "Medios · tono positivo",
+      "kind": "medios"
+    },
+    {
+      "playerId": "gk-12",
+      "title": "Sin molestias reportadas",
+      "subtitle": "Parte médico del club · al día",
+      "kind": "medico"
+    },
+    {
+      "playerId": "gk-12",
+      "title": "Próxima fecha FIFA en 12 días",
+      "subtitle": "Agenda · ventana de convocatoria abierta",
+      "kind": "agenda"
+    },
+    {
+      "playerId": "gk-12",
+      "title": "Alternó titularidad en 4 de 6 partidos",
+      "subtitle": "Club · rol de rotación",
+      "kind": "club"
+    },
+    {
+      "playerId": "mid-8",
+      "title": "3 partidos en 8 días con su club",
+      "subtitle": "Calendario · densidad alta",
+      "kind": "calendario"
+    },
+    {
+      "playerId": "mid-8",
+      "title": "Viaje largo 2 días antes de la fecha FIFA",
+      "subtitle": "Agenda · llega con 1 día de recuperación",
+      "kind": "agenda"
+    },
+    {
+      "playerId": "mid-8",
+      "title": "Prensa local: volvió a ser titular",
+      "subtitle": "Medios · tono positivo",
+      "kind": "medios"
+    },
+    {
+      "playerId": "mid-8",
+      "title": "Sin molestias reportadas",
+      "subtitle": "Parte médico del club · al día",
+      "kind": "medico"
+    },
+    {
+      "playerId": "mid-8",
+      "title": "Próxima fecha FIFA en 12 días",
+      "subtitle": "Agenda · ventana de convocatoria abierta",
+      "kind": "agenda"
+    },
+    {
+      "playerId": "mid-8",
+      "title": "Rol estable como volante interno",
+      "subtitle": "Club · 6 de 6 partidos como titular",
+      "kind": "club"
+    }
+  ],
+  "workload": [
+    {
+      "playerId": "gk-1",
+      "matchId": "m-1",
+      "minutes": 90,
+      "loadValue": 0.92
+    },
+    {
+      "playerId": "gk-1",
+      "matchId": "m-2",
+      "minutes": 90,
+      "loadValue": 0.88
+    },
+    {
+      "playerId": "gk-1",
+      "matchId": "m-3",
+      "minutes": 90,
+      "loadValue": 0.98
+    },
+    {
+      "playerId": "gk-1",
+      "matchId": "m-4",
+      "minutes": 95,
+      "loadValue": 1.05
+    },
+    {
+      "playerId": "gk-1",
+      "matchId": "m-5",
+      "minutes": 100,
+      "loadValue": 1.12
+    },
+    {
+      "playerId": "gk-1",
+      "matchId": "m-6",
+      "minutes": 90,
+      "loadValue": 1.0
+    },
+    {
+      "playerId": "gk-12",
+      "matchId": "m-2",
+      "minutes": 90,
+      "loadValue": 0.8
+    },
+    {
+      "playerId": "gk-12",
+      "matchId": "m-4",
+      "minutes": 90,
+      "loadValue": 0.84
+    },
+    {
+      "playerId": "gk-12",
+      "matchId": "m-5",
+      "minutes": 90,
+      "loadValue": 0.9
+    },
+    {
+      "playerId": "gk-12",
+      "matchId": "m-6",
+      "minutes": 90,
+      "loadValue": 0.86
+    },
+    {
+      "playerId": "mid-8",
+      "matchId": "m-1",
+      "minutes": 90,
+      "loadValue": 0.95
+    },
+    {
+      "playerId": "mid-8",
+      "matchId": "m-2",
+      "minutes": 75,
+      "loadValue": 0.88
+    },
+    {
+      "playerId": "mid-8",
+      "matchId": "m-3",
+      "minutes": 90,
+      "loadValue": 1.02
+    },
+    {
+      "playerId": "mid-8",
+      "matchId": "m-4",
+      "minutes": 95,
+      "loadValue": 1.08
+    },
+    {
+      "playerId": "mid-8",
+      "matchId": "m-5",
+      "minutes": 100,
+      "loadValue": 1.14
+    },
+    {
+      "playerId": "mid-8",
+      "matchId": "m-6",
+      "minutes": 90,
+      "loadValue": 1.05
+    },
+    {
+      "playerId": "fwd-9",
+      "matchId": "m-1",
+      "minutes": 70,
+      "loadValue": 0.9
+    },
+    {
+      "playerId": "fwd-9",
+      "matchId": "m-2",
+      "minutes": 80,
+      "loadValue": 0.95
+    },
+    {
+      "playerId": "fwd-9",
+      "matchId": "m-3",
+      "minutes": 85,
+      "loadValue": 1.0
+    },
+    {
+      "playerId": "fwd-9",
+      "matchId": "m-4",
+      "minutes": 60,
+      "loadValue": 0.82
+    },
+    {
+      "playerId": "fwd-9",
+      "matchId": "m-5",
+      "minutes": 70,
+      "loadValue": 0.88
+    },
+    {
+      "playerId": "fwd-9",
+      "matchId": "m-6",
+      "minutes": 50,
+      "loadValue": 0.7
+    }
+  ]
+}
