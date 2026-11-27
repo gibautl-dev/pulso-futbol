@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ActiveMark } from "./ActiveMark";
 import {
   IconComparador,
   IconDatos,
@@ -38,10 +39,16 @@ export function AppShell({
           <i />
           <i />
         </div>
-        <div className="brand">
+        <Link href="/" className="brand">
           <div className="logo" />
-          Pulso Fútbol
-        </div>
+          <span className="brand-lockup">
+            <span className="brand-name">Pulso Fútbol</span>
+            <span className="brand-by">
+              <ActiveMark height={12} />
+              by Active
+            </span>
+          </span>
+        </Link>
         <div className="crumb">
           / {crumb} / <b>{crumbCurrent}</b>
         </div>
@@ -63,6 +70,10 @@ export function AppShell({
                 </Link>
               );
             })}
+            <div className="side-brand">
+              <ActiveMark height={22} />
+              <span>ACTIVE MARKETING</span>
+            </div>
           </aside>
         ) : (
           <aside className="rail">
@@ -74,10 +85,17 @@ export function AppShell({
                 </Link>
               );
             })}
+            <div className="rail-brand" title="Active Marketing">
+              <ActiveMark height={20} />
+            </div>
           </aside>
         )}
         <div className="main">{children}</div>
       </div>
+      <footer className="foot">
+        <ActiveMark height={16} />
+        <span>Pulso Fútbol · by Active Marketing</span>
+      </footer>
     </div>
   );
 }
