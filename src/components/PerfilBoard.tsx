@@ -3,9 +3,35 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { DIBU_ID, REAL_COUNTS, REAL_NOTICE, realEvents } from "@/data/real-brentford-chelsea";
+import { FIFA_WINDOW, SAMPLE_LABEL, SQUAD_STATUS, UPCOMING } from "@/data/sample-extra";
 import { ACTION_SHORT } from "@/lib/catalog";
-import { environment, eventById, events, isRealPlayer, playerById, players, workload } from "@/lib/fixture";
-import { originalTimecode } from "@/lib/fixture";
+import { environment, eventById, events, isRealPlayer, originalTimecode, playerById, players, workload } from "@/lib/fixture";
+
+function SourceSwitch({ currentId, isReal }: { currentId: string; isReal: boolean }) {
+  const samplePlayers = players.filter((p) => p.source !== "real");
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex gap-1.5 flex-wrap items-center">
+        <Link href={`/perfil?id=${DIBU_ID}`} className={`chip${isReal ? " on" : ""}`}>
+          Partido real · Dibu Martínez
+        </Link>
+        <Link href={`/perfil?id=${isReal ? "gk-1" : currentId}`} className={`chip${!isReal ? " on" : ""}`}>
+          Fichas de muestra
+        </Link>
+        {!isReal ? <span className="st lav">{SAMPLE_LABEL}</span> : <span className="st lime">Partido real analizado</span>}
+      </div>
+      {!isReal ? (
+        <div className="flex gap-1.5 flex-wrap">
+          {samplePlayers.map((p) => (
+            <Link key={p.id} href={`/perfil?id=${p.id}`} className={`chip${p.id === currentId ? " tag on" : ""}`}>
+              {p.displayName}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function PerfilBoard() {
   const params = useSearchParams();
@@ -16,16 +42,15 @@ export function PerfilBoard() {
   const clipCount = events.filter((e) => e.playerId === player.id).length;
   const maxMin = 120;
   const loadMax = 1.3;
-
+  const status = SQUAD_STATUS.find((s) => s.playerId === player.id);
   const availClass = player.availability === "disponible" ? "lime" : "amb";
 
   if (isRealPlayer(player)) {
     return (
       <>
+        <SourceSwitch currentId={player.id} isReal />
         <div className="flex items-center gap-3.5 flex-wrap">
-          <div
-            className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center text-[20px] font-extrabold text-[#0E0E12] bg-[#C8FF3E]"
-          >
+          <div className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center text-[20px] font-extrabold text-[#0E0E12] bg-[#C8FF3E]">
             {player.shirtNumber}
           </div>
           <div className="flex-1 min-w-0">
@@ -34,20 +59,10 @@ export function PerfilBoard() {
               18 sep 2026 · Premier League Fecha 5 · Chelsea FC · 90 minutos en este partido
             </p>
           </div>
-          <span className="st lime">Partido real analizado</span>
-        </div>
-
-        <div className="flex gap-1.5 flex-wrap">
-          {players
-            .filter((p) => p.role === "arquero" || p.id === player.id)
-            .map((p) => (
-              <Link key={p.id} href={`/perfil?id=${p.id}`} className={`chip${p.id === player.id ? " on" : ""}`}>
-                {p.source === "real" ? p.displayName : `${p.displayName} (muestra)`}
-              </Link>
-            ))}
         </div>
 
         <p className="text-[11.5px] text-[#C9C3FF] leading-relaxed">{REAL_NOTICE}</p>
+        <p className="text-[10.5px] text-[#8A8A98]">Sin carga, agenda ni zonas reales en Fase 1 · esos bloques viven en las fichas de muestra.</p>
 
         <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-5">
           {REAL_COUNTS.map((row) => (
@@ -88,6 +103,7 @@ export function PerfilBoard() {
                 <span className="block text-[10.5px] text-[#8A8A98]">
                   {ACTION_SHORT[ev.action]} · {ev.period}
                   {originalTimecode(ev) ? ` · video ${originalTimecode(ev)}` : ""}
+                  {" · zona no etiquetada"}
                 </span>
               </span>
               <span className="text-[#C8FF3E] text-[12px] font-semibold">Abrir clip →</span>
@@ -100,6 +116,7 @@ export function PerfilBoard() {
 
   return (
     <>
+      <SourceSwitch currentId={player.id} isReal={false} />
       <div className="flex items-center gap-3.5 flex-wrap">
         <div
           className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center text-[20px] font-extrabold text-[#C9C3FF]"
@@ -121,25 +138,13 @@ export function PerfilBoard() {
             {player.availability === "disponible" ? "Disponible" : "A evaluar"}
           </span>
           <span className="st lav">{player.minutesLast6} min · últimos 6 partidos</span>
-          <span className={`st ${player.loadIndex >= 1.1 ? "amb" : "lime"}`}>
-            Carga {player.loadLabel}
-          </span>
+          <span className={`st ${player.loadIndex >= 1.1 ? "amb" : "lime"}`}>Carga {player.loadLabel}</span>
         </div>
-      </div>
-
-      <div className="flex gap-1.5 flex-wrap">
-        {players
-          .filter((p) => p.role === "arquero" || p.id === player.id)
-          .map((p) => (
-            <Link key={p.id} href={`/perfil?id=${p.id}`} className={`chip${p.id === player.id ? " on" : ""}`}>
-              {p.source === "real" ? `${p.displayName} (real)` : p.displayName}
-            </Link>
-          ))}
       </div>
 
       <div className="grid gap-3.5 lg:grid-cols-[1.45fr_1fr] flex-1 min-h-0">
         <div className="card p-4 flex flex-col min-h-0">
-          <div className="flex justify-between items-center">
+          <div className="flex justify-between items-center flex-wrap gap-2">
             <h4 className="text-[13px] font-bold">Minutos y carga física · últimos 6 partidos</h4>
             <div className="flex gap-3 text-[10px] text-[#A9A9B6]">
               <span>
@@ -159,10 +164,10 @@ export function PerfilBoard() {
               <line x1="34" x2="430" y1="70" y2="70" />
               <line x1="34" x2="430" y1="20" y2="20" />
             </g>
-            <text x="28" y="194" fontSize="11" fill="#6E6E7C" textAnchor="end">0'</text>
-            <text x="28" y="134" fontSize="11" fill="#6E6E7C" textAnchor="end">40'</text>
-            <text x="28" y="74" fontSize="11" fill="#6E6E7C" textAnchor="end">80'</text>
-            <text x="28" y="24" fontSize="11" fill="#6E6E7C" textAnchor="end">120'</text>
+            <text x="28" y="194" fontSize="11" fill="#6E6E7C" textAnchor="end">0&apos;</text>
+            <text x="28" y="134" fontSize="11" fill="#6E6E7C" textAnchor="end">40&apos;</text>
+            <text x="28" y="74" fontSize="11" fill="#6E6E7C" textAnchor="end">80&apos;</text>
+            <text x="28" y="24" fontSize="11" fill="#6E6E7C" textAnchor="end">120&apos;</text>
             {points.map((pt, i) => {
               const x = 47 + i * ((430 - 47) / Math.max(points.length, 1));
               const barH = (pt.minutes / maxMin) * 170;
@@ -172,7 +177,7 @@ export function PerfilBoard() {
                 <g key={pt.matchId}>
                   <rect x={x} y={y} width="40" height={barH} rx="7" fill="#9E8CFF" opacity={i === points.length - 1 ? 0.95 : 0.55} />
                   <text x={x + 20} y={y - 6} fontSize="11" fill="#C9C3FF" textAnchor="middle" fontWeight="700">
-                    {pt.minutes}'
+                    {pt.minutes}&apos;
                   </text>
                   <text x={x + 20} y="208" fontSize="11" fill="#8A8A98" textAnchor="middle">
                     P{i + 1}
@@ -212,14 +217,45 @@ export function PerfilBoard() {
           </div>
         </div>
 
-        <div className="card p-4 flex flex-col">
-          <div className="flex justify-between items-center">
+        <div className="card p-4 flex flex-col gap-3">
+          <div className="flex justify-between items-center flex-wrap gap-2">
             <h4 className="text-[13px] font-bold">Entorno y agenda</h4>
-            <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold">ÚLTIMOS 14 DÍAS</span>
+            <span className="st lav">{SAMPLE_LABEL}</span>
           </div>
-          <div className="mt-1">
+          <div className="flex items-center gap-3 border border-[#24242E] rounded-[10px] px-3 py-2.5 bg-[#121218]">
+            <span className="text-[22px] font-extrabold text-[#C8FF3E] tabular-nums">{FIFA_WINDOW.daysLeft}</span>
+            <span className="text-[11px] leading-tight">
+              <b className="block">{FIFA_WINDOW.label}</b>
+              <span className="text-[#8A8A98]">{FIFA_WINDOW.note}</span>
+            </span>
+          </div>
+          {status?.alert ? (
+            <div className="rounded-[10px] px-3 py-2.5 border border-[#FFC46B]/40 bg-[rgba(255,196,107,.08)]">
+              <span className="text-[10px] font-bold tracking-wide text-[#FFC46B]">ALERTA</span>
+              <p className="text-[12px] text-[#FFC46B] mt-0.5">⚠ {status.alert}</p>
+              <p className="text-[10.5px] text-[#8A8A98] mt-1">{status.nextClubMatch} · {status.travel}</p>
+            </div>
+          ) : status ? (
+            <p className="text-[11px] text-[#8A8A98]">{status.nextClubMatch} · {status.travel}</p>
+          ) : null}
+          <div>
+            <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold">CALENDARIO PRÓXIMO (MUESTRA)</span>
+            {UPCOMING.map((item) => (
+              <div key={item.what} className="flex gap-2.5 py-2 border-b border-[#22222C]">
+                <div className="w-7 h-7 rounded-lg flex-none grid place-items-center bg-[#121218] border border-[#2A2A35] text-[11px] text-[#C8FF3E]">
+                  {item.kind === "calendario" ? "📅" : "✈"}
+                </div>
+                <div>
+                  <div className="text-[11.8px] font-semibold leading-snug">{item.what}</div>
+                  <div className="text-[10px] text-[#8A8A98] mt-0.5">{item.when}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div>
+            <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold">ÚLTIMOS 14 DÍAS</span>
             {signals.map((s) => (
-              <div key={s.title} className="flex gap-2.5 py-3 border-b border-[#22222C] last:border-0">
+              <div key={s.title} className="flex gap-2.5 py-2.5 border-b border-[#22222C] last:border-0">
                 <div className="w-7 h-7 rounded-lg flex-none grid place-items-center bg-[#121218] border border-[#2A2A35] text-[11px] text-[#C8FF3E]">
                   {s.kind === "calendario" ? "📅" : s.kind === "agenda" ? "✈" : s.kind === "medios" ? "☰" : s.kind === "medico" ? "♥" : "●"}
                 </div>
@@ -230,7 +266,7 @@ export function PerfilBoard() {
               </div>
             ))}
           </div>
-          <Link href={`/clips?players=${player.id}`} className="cta self-start mt-3">
+          <Link href={`/clips?players=${player.id}`} className="cta self-start">
             Ver {clipCount} clips de {player.displayName} →
           </Link>
         </div>

@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { RIVALS, SAMPLE_LABEL, rivalFromQuery } from "@/data/sample-extra";
 import { ACTION_SHORT } from "@/lib/catalog";
 import { matchById, playerById } from "@/lib/fixture";
+import { buildPrematchReport, isPrematchQuery, type PrematchReport } from "@/lib/prematch";
 import type { AskResult } from "@/lib/types";
 import { PitchThumb } from "./PitchThumb";
 
@@ -19,18 +22,31 @@ const SAMPLE_SUGGESTIONS = [
   "Penales atajados del Arquero #12",
 ];
 
-const SUGGESTIONS = [...REAL_SUGGESTIONS, ...SAMPLE_SUGGESTIONS];
+const REPORT_SUGGESTIONS = RIVALS.map((r) => `Informe pre-partido ${r.name}`);
 
 export function IaBoard() {
-  const [query, setQuery] = useState(SUGGESTIONS[0]);
+  const params = useSearchParams();
+  const initialQ = params.get("q") ?? REAL_SUGGESTIONS[0];
+  const [query, setQuery] = useState(initialQ);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AskResult | null>(null);
+  const [report, setReport] = useState<PrematchReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   async function ask(q = query) {
     setLoading(true);
     setError(null);
+    setCopied(false);
     try {
+      if (isPrematchQuery(q) || (rivalFromQuery(q) && /informe/i.test(q))) {
+        const rival = rivalFromQuery(q);
+        setReport(buildPrematchReport(rival?.id));
+        setResult(null);
+        setQuery(q);
+        return;
+      }
+      setReport(null);
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -44,6 +60,25 @@ export function IaBoard() {
       setError(err instanceof Error ? err.message : "Error inesperado");
     } finally {
       setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const q = params.get("q");
+    if (!q) return;
+    setQuery(q);
+    void ask(q);
+    // Solo al montar o cuando cambia q de la URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+
+  async function copyReport() {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(report.plainText);
+      setCopied(true);
+    } catch {
+      setError("No se pudo copiar el informe.");
     }
   }
 
@@ -72,7 +107,7 @@ export function IaBoard() {
               onChange={(e) => setQuery(e.target.value)}
               rows={2}
               className="flex-1 bg-transparent outline-none resize-none text-[14px] leading-snug text-[#F4F4F8]"
-              placeholder="Escribí una consulta sobre jugadas etiquetadas…"
+              placeholder="Escribí una consulta o pedí un informe pre-partido…"
             />
             <button type="submit" className="w-[34px] h-[34px] rounded-[10px] bg-[#C8FF3E] grid place-items-center flex-none" aria-label="Consultar" disabled={loading}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E0E12" strokeWidth="2.6">
@@ -83,6 +118,14 @@ export function IaBoard() {
         </div>
       </form>
 
+      <div className="flex flex-wrap gap-1.5 items-center">
+        <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Informe pre-partido</span>
+        {REPORT_SUGGESTIONS.map((s) => (
+          <button key={s} className="chip tag" onClick={() => void ask(s)}>
+            {s}
+          </button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-1.5 items-center">
         <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Partido real</span>
         {REAL_SUGGESTIONS.map((s) => (
@@ -100,8 +143,10 @@ export function IaBoard() {
         ))}
       </div>
 
-      {loading ? <p className="text-sm text-[#8A8A98]">Buscando en las jugadas etiquetadas…</p> : null}
+      {loading ? <p className="text-sm text-[#8A8A98]">Preparando la respuesta…</p> : null}
       {error ? <p className="text-sm text-[#FFC46B]">{error}</p> : null}
+
+      {report ? <PrematchView report={report} copied={copied} onCopy={() => void copyReport()} /> : null}
 
       {result ? (
         <>
@@ -184,12 +229,106 @@ export function IaBoard() {
             ))}
           </div>
         </>
-      ) : (
+      ) : !report ? (
         <p className="text-[12.5px] text-[#8A8A98]">
-          El asistente busca siempre sobre las jugadas ya etiquetadas. Si hay una clave de OpenAI en el servidor, redacta el
-          borrador a partir de esos resultados; si no, el motor determinístico arma la misma lista y un resumen calculado.
+          Pedí un informe pre-partido de Rival A o Rival B, o buscá jugadas ya etiquetadas. Si hay una clave de OpenAI en el
+          servidor, redacta el borrador a partir de esos resultados; si no, el motor determinístico arma la misma lista y un
+          resumen calculado.
         </p>
-      )}
+      ) : null}
     </>
+  );
+}
+
+function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copied: boolean; onCopy: () => void }) {
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-[18px] font-bold tracking-tight">Informe pre-partido · {report.rival.name}</h2>
+          <p className="text-[11px] text-[#8A8A98] mt-1">{report.rival.nextMatch}</p>
+        </div>
+        <div className="flex gap-1.5 flex-wrap items-center">
+          <span className="st lav">{SAMPLE_LABEL}</span>
+          <button className="cta" onClick={onCopy}>{copied ? "Copiado" : "Copiar / exportar informe"}</button>
+        </div>
+      </div>
+
+      <div className="card p-4">
+        <h3 className="text-[13px] font-bold mb-2">Resumen de Arqueros</h3>
+        <ul className="flex flex-col gap-1.5">
+          {report.keepers.map((k) => (
+            <li key={k.name} className="text-[12.5px] leading-relaxed">
+              <b>{k.name}.</b> {k.line}
+            </li>
+          ))}
+        </ul>
+        <p className="text-[11px] text-[#C9C3FF] mt-3 leading-relaxed">{report.realNote}</p>
+      </div>
+
+      <div className="grid gap-3.5 md:grid-cols-2">
+        <div className="card p-4">
+          <h3 className="text-[13px] font-bold mb-2">Pelota Parada Ofensiva</h3>
+          {report.offensive.map((row) => (
+            <div key={row.label} className="flex justify-between items-center py-1.5 border-b border-[#22222C] last:border-0 text-[12px]">
+              <span className="text-[#C4C4CF]">{row.label}</span>
+              <b className="tabular-nums text-[#C8FF3E]">{row.value}</b>
+            </div>
+          ))}
+        </div>
+        <div className="card p-4">
+          <h3 className="text-[13px] font-bold mb-2">Pelota Parada Defensiva</h3>
+          {report.defensive.map((row) => (
+            <div key={row.label} className="flex justify-between items-center py-1.5 border-b border-[#22222C] last:border-0 text-[12px]">
+              <span className="text-[#C4C4CF]">{row.label}</span>
+              <b className="tabular-nums text-[#9E8CFF]">{row.value}</b>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card p-4 border-l-[3px] border-l-[#FFC46B]">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h3 className="text-[13px] font-bold">Alertas del Rival · {report.rival.name}</h3>
+          <span className="st amb">Control humano · revisar antes de la charla</span>
+        </div>
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {report.alerts.map((a) => (
+            <li key={a.text} className="text-[12px] flex gap-2">
+              <span className={a.level === "alta" ? "text-[#FFC46B]" : "text-[#9E8CFF]"}>{a.level === "alta" ? "▲" : "●"}</span>
+              {a.text}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="card overflow-hidden">
+        <div className="px-3.5 py-2.5 border-b border-[#24242E] flex items-center justify-between flex-wrap gap-2">
+          <h3 className="text-[13px] font-bold">Lista de Clips Clave</h3>
+          <span className="st lav">{SAMPLE_LABEL}</span>
+        </div>
+        {report.clips.map((clip) => (
+          <Link
+            key={clip.id}
+            href={`/player?id=${clip.id}`}
+            className="flex items-center gap-3 px-3.5 py-2.5 border-b border-[#20202A] last:border-0 hover:bg-white/2"
+          >
+            <span className="text-[12px] font-bold text-[#9E8CFF] tabular-nums w-11">{clip.matchClock}</span>
+            <span className="flex-1">
+              <span className="block text-[12.5px] font-semibold">{clip.title}</span>
+              <span className="block text-[10.5px] text-[#8A8A98]">
+                {playerById(clip.playerId)?.displayName} · {matchById(clip.matchId)?.label} · {ACTION_SHORT[clip.action]}
+              </span>
+            </span>
+            <span className="text-[#C8FF3E] text-[12px] font-semibold">Abrir en el reproductor →</span>
+          </Link>
+        ))}
+      </div>
+
+      <p className="text-[11px] text-[#8A8A98] leading-relaxed">
+        Leyenda de control humano: este informe es un borrador armado con eventos ya etiquetados y datos de muestra del rival.
+        No reemplaza la lectura del cuerpo técnico ni mezcla cifras del partido real de Dibu Martínez con la muestra.
+      </p>
+    </div>
   );
 }

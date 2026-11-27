@@ -5,20 +5,42 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ACTION_LABEL, ACTION_SHORT, FILTER_GROUPS } from "@/lib/catalog";
 import { DIBU_ID, REAL_NOTICE } from "@/data/real-brentford-chelsea";
+import {
+  GOAL_CELLS,
+  SAMPLE_LABEL,
+  actionsForDropZone,
+  dropZoneCounts,
+  dropZoneForAction,
+  goalCellForSampleEvent,
+  samplePenaltyCounts,
+  type DropZone,
+  type GoalCell,
+} from "@/data/sample-extra";
 import { events, isRealEvent, matchById, originalTimecode, playerById } from "@/lib/fixture";
 import type { ActionKey, Category, EventClip } from "@/lib/types";
 import { IconPlay, IconSearch } from "./Icons";
 import { PitchThumb } from "./PitchThumb";
+import { DropZoneMap, GoalMap } from "./SetPieceViz";
 
 function asList(value: string | null): string[] {
   return value ? value.split(",").filter(Boolean) : [];
 }
+
+const DROP_ZONE_LABEL: Record<DropZone, string> = {
+  primer_palo: "Zona · primer palo",
+  area_chica: "Zona · área chica",
+  punto_penal: "Zona · punto penal",
+  segundo_palo: "Zona · segundo palo",
+  borde_area: "Zona · borde del área",
+  corto: "Zona · jugada corta",
+};
 
 export function ClipsBoard() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const [qDraft, setQDraft] = useState(params.get("q") ?? "");
+  const [goalCell, setGoalCell] = useState<GoalCell | null>(null);
 
   const category = (params.get("category") as Category | "all" | null) ?? "all";
   const selected = asList(params.get("actions")) as ActionKey[];
@@ -71,6 +93,34 @@ export function ClipsBoard() {
       return true;
     });
   }, [category, selected, players, q]);
+
+  const sampleEvents = events.filter((e) => !isRealEvent(e));
+  const zoneCounts = dropZoneCounts(sampleEvents);
+  const penaltyCounts = samplePenaltyCounts(sampleEvents);
+  const activeZone: DropZone | null = (() => {
+    if (!selected.length) return null;
+    const zones = new Set(selected.map(dropZoneForAction).filter((z): z is DropZone => Boolean(z)));
+    return zones.size === 1 ? [...zones][0] : null;
+  })();
+
+  function selectZone(zone: DropZone | null) {
+    setGoalCell(null);
+    if (!zone) {
+      setParams({ actions: null });
+      return;
+    }
+    if (activeZone === zone) {
+      setParams({ actions: null });
+      return;
+    }
+    setParams({ category: "pelota_parada", actions: actionsForDropZone(zone).join(","), players: null });
+  }
+
+  function selectGoal(cell: GoalCell | null) {
+    const next = cell === goalCell ? null : cell;
+    setGoalCell(next);
+    setParams({ category: "arqueros", actions: next ? "penal" : null, players: null });
+  }
 
   return (
     <>
@@ -144,9 +194,36 @@ export function ClipsBoard() {
         ))}
       </div>
 
+      <div className="grid gap-3.5 lg:grid-cols-2">
+        <div className="card p-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <h4 className="text-[13px] font-bold">Zonas de caída · pelota parada</h4>
+            <span className="st lav">{SAMPLE_LABEL}</span>
+          </div>
+          <DropZoneMap counts={zoneCounts} active={activeZone} onSelect={selectZone} />
+          <p className="text-[10.5px] text-[#8A8A98] mt-2">Clic en una zona para filtrar las acciones de muestra. Los clips reales no tienen zona etiquetada.</p>
+        </div>
+        <div className="card p-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <h4 className="text-[13px] font-bold">Mapa de arco · penales de muestra</h4>
+            <span className="st lav">{SAMPLE_LABEL}</span>
+          </div>
+          <GoalMap counts={penaltyCounts} active={goalCell} onSelect={selectGoal} />
+          <p className="text-[10.5px] text-[#8A8A98] mt-2">
+            {goalCell
+              ? `${GOAL_CELLS.find((c) => c.id === goalCell)?.label}: ${penaltyCounts[goalCell] ?? 0} remates de muestra.`
+              : "Tres penales ilustrativos anotados a partir del detalle escrito. Clic en una zona para filtrar."}
+          </p>
+        </div>
+      </div>
+
       {(() => {
         const realClips = filtered.filter(isRealEvent);
-        const sampleClips = filtered.filter((e) => !isRealEvent(e));
+        const sampleClips = filtered.filter((e) => {
+          if (isRealEvent(e)) return false;
+          if (goalCell && goalCellForSampleEvent(e) !== goalCell) return false;
+          return true;
+        });
         return (
           <>
             {realClips.length > 0 ? (
@@ -230,6 +307,13 @@ function ClipRow({ clip, active }: { clip: EventClip; active: boolean }) {
           {isRealEvent(clip) ? <span className="tg">Real</span> : <span className="tg lav">Muestra</span>}
           <span className={accent === "lavender" ? "tg lav" : "tg"}>{ACTION_SHORT[clip.action]}</span>
           {clip.pressure ? <span className="tg amb">Bajo presión</span> : null}
+          {isRealEvent(clip) ? (
+            <span className="tg">Zona no etiquetada</span>
+          ) : dropZoneForAction(clip.action) ? (
+            <span className="tg lav">{DROP_ZONE_LABEL[dropZoneForAction(clip.action)!]}</span>
+          ) : goalCellForSampleEvent(clip) ? (
+            <span className="tg lav">{GOAL_CELLS.find((c) => c.id === goalCellForSampleEvent(clip))?.label}</span>
+          ) : null}
         </div>
       </div>
       <div className="w-12 text-right text-[12px] font-bold text-[#9E8CFF] tabular-nums">{clip.matchClock}</div>

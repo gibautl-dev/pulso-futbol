@@ -5,6 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ACTION_SHORT } from "@/lib/catalog";
 import {
+  DROP_ZONES,
+  GOAL_CELLS,
+  SAMPLE_LABEL,
+  dropZoneForAction,
+  goalCellForSampleEvent,
+} from "@/data/sample-extra";
+import { DropZoneMap, GoalMap } from "./SetPieceViz";
+import {
   clipSrc,
   defaultEvent,
   eventById,
@@ -177,7 +185,10 @@ export function PlayerBoard() {
             </div>
             {real && current.detail ? (
               <p className="text-[11.5px] text-[#DADAE3] leading-relaxed mt-2">{current.detail}</p>
+            ) : !real && current.detail ? (
+              <p className="text-[11.5px] text-[#DADAE3] leading-relaxed mt-2">{current.detail}</p>
             ) : null}
+            <ZonePanel event={current} real={real} />
           </div>
         </div>
 
@@ -241,5 +252,48 @@ export function PlayerBoard() {
         </div>
       </div>
     </>
+  );
+}
+
+function ZonePanel({ event, real }: { event: EventClip; real: boolean }) {
+  const zone = dropZoneForAction(event.action);
+  const cell = goalCellForSampleEvent(event);
+  if (real) {
+    return (
+      <div className="mt-3 rounded-[10px] border border-[#24242E] px-3 py-2.5 bg-[#121218]">
+        <span className="st">Zona no etiquetada</span>
+        <p className="text-[11px] text-[#8A8A98] mt-1.5">Los clips del partido real no llevan zona de caída ni mapa de arco inventados.</p>
+      </div>
+    );
+  }
+  if (zone) {
+    const label = DROP_ZONES.find((z) => z.id === zone)?.label;
+    return (
+      <div className="mt-3 rounded-[10px] border border-[#24242E] px-3 py-2.5 bg-[#121218]">
+        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+          <b className="text-[12px]">Zona de caída · {label}</b>
+          <span className="st lav">{SAMPLE_LABEL}</span>
+        </div>
+        <DropZoneMap counts={{ [zone]: 1 }} active={zone} />
+      </div>
+    );
+  }
+  if (cell) {
+    const label = GOAL_CELLS.find((c) => c.id === cell)?.label;
+    return (
+      <div className="mt-3 rounded-[10px] border border-[#24242E] px-3 py-2.5 bg-[#121218]">
+        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+          <b className="text-[12px]">Mapa de arco · {label}</b>
+          <span className="st lav">{SAMPLE_LABEL}</span>
+        </div>
+        <GoalMap counts={{ [cell]: 1 }} active={cell} />
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3 text-[11px] text-[#8A8A98]">
+      <span className="st lav mr-2">{SAMPLE_LABEL}</span>
+      Esta acción no tiene zona de caída asignada.
+    </div>
   );
 }
