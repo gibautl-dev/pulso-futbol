@@ -1,4 +1,5 @@
 import raw from "@/data/fixture.json";
+import { realEvents, realMatch, realPlayer } from "@/data/real-brentford-chelsea";
 import type {
   EnvironmentSignal,
   EventClip,
@@ -11,9 +12,9 @@ import type {
 
 export const fixture = raw as Fixture;
 
-export const players: Player[] = fixture.players;
-export const matches: Match[] = fixture.matches;
-export const events: EventClip[] = fixture.events;
+export const players: Player[] = [...fixture.players, realPlayer];
+export const matches: Match[] = [...fixture.matches, realMatch];
+export const events: EventClip[] = [...realEvents, ...fixture.events];
 export const metrics: Metric[] = fixture.metrics;
 export const environment: EnvironmentSignal[] = fixture.environment;
 export const workload: WorkloadPoint[] = fixture.workload;
@@ -36,8 +37,33 @@ export function eventsForMatch(matchId: string): EventClip[] {
     .sort((a, b) => a.matchClockSeconds - b.matchClockSeconds);
 }
 
+export function isRealEvent(event: EventClip): boolean {
+  return event.source === "real" || matchById(event.matchId)?.source === "real";
+}
+
+export function isRealPlayer(player: Player | undefined): boolean {
+  return player?.source === "real";
+}
+
+export function isRealMatch(match: Match | undefined): boolean {
+  return match?.source === "real";
+}
+
+export function clipSrc(event: EventClip): string {
+  return event.clipPath ?? matchById(event.matchId)?.videoPath ?? "";
+}
+
+export function seekSeconds(event: EventClip): number {
+  return event.actionOffsetSeconds ?? event.videoSeekSeconds;
+}
+
+export function originalTimecode(event: EventClip): string | null {
+  if (!event.sourceVideoTimecode) return null;
+  return `${event.period} ${event.sourceVideoTimecode}`;
+}
+
 export function defaultEvent(): EventClip {
-  return events.find((e) => e.id === "e-4-05") ?? events[0];
+  return events.find((e) => e.id === "clip-03-h1-atajada-yarmoliuk-36") ?? events[0];
 }
 
 export function formatClock(totalSeconds: number): string {

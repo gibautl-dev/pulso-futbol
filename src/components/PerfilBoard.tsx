@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { environment, events, playerById, players, workload } from "@/lib/fixture";
+import { DIBU_ID, REAL_COUNTS, REAL_NOTICE, realEvents } from "@/data/real-brentford-chelsea";
+import { ACTION_SHORT } from "@/lib/catalog";
+import { environment, eventById, events, isRealPlayer, playerById, players, workload } from "@/lib/fixture";
+import { originalTimecode } from "@/lib/fixture";
 
 export function PerfilBoard() {
   const params = useSearchParams();
-  const id = params.get("id") ?? "gk-1";
-  const player = playerById(id) ?? playerById("gk-1")!;
+  const id = params.get("id") ?? DIBU_ID;
+  const player = playerById(id) ?? playerById(DIBU_ID)!;
   const points = workload.filter((w) => w.playerId === player.id);
   const signals = environment.filter((s) => s.playerId === player.id);
   const clipCount = events.filter((e) => e.playerId === player.id).length;
@@ -15,6 +18,85 @@ export function PerfilBoard() {
   const loadMax = 1.3;
 
   const availClass = player.availability === "disponible" ? "lime" : "amb";
+
+  if (isRealPlayer(player)) {
+    return (
+      <>
+        <div className="flex items-center gap-3.5 flex-wrap">
+          <div
+            className="w-[52px] h-[52px] rounded-[14px] flex items-center justify-center text-[20px] font-extrabold text-[#0E0E12] bg-[#C8FF3E]"
+          >
+            {player.shirtNumber}
+          </div>
+          <div className="flex-1 min-w-0">
+            <h1 className="text-[19px] font-bold tracking-tight">Emiliano “Dibu” Martínez · Brentford vs Chelsea</h1>
+            <p className="text-[11.5px] text-[#8A8A98] mt-[3px]">
+              18 sep 2026 · Premier League Fecha 5 · Chelsea FC · 90 minutos en este partido
+            </p>
+          </div>
+          <span className="st lime">Partido real analizado</span>
+        </div>
+
+        <div className="flex gap-1.5 flex-wrap">
+          {players
+            .filter((p) => p.role === "arquero" || p.id === player.id)
+            .map((p) => (
+              <Link key={p.id} href={`/perfil?id=${p.id}`} className={`chip${p.id === player.id ? " on" : ""}`}>
+                {p.source === "real" ? p.displayName : `${p.displayName} (muestra)`}
+              </Link>
+            ))}
+        </div>
+
+        <p className="text-[11.5px] text-[#C9C3FF] leading-relaxed">{REAL_NOTICE}</p>
+
+        <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-5">
+          {REAL_COUNTS.map((row) => (
+            <div key={row.key} className="card p-3.5 flex flex-col gap-2">
+              <b className="text-[16px] leading-tight">{row.label}</b>
+              <span className="text-[10.5px] text-[#8A8A98]">{row.hint}</span>
+              <div className="flex flex-col gap-1 mt-auto">
+                {row.eventIds.map((eid) => {
+                  const ev = eventById(eid);
+                  if (!ev) return null;
+                  return (
+                    <Link key={eid} href={`/player?id=${eid}`} className="chip tag">
+                      {ev.matchClock} · {ACTION_SHORT[ev.action]}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="card overflow-hidden">
+          <div className="px-3.5 py-2.5 border-b border-[#24242E] flex items-center justify-between">
+            <h4 className="text-[13px] font-bold">Los 9 clips que explican cada jugada</h4>
+            <Link href={`/clips?players=${DIBU_ID}`} className="text-[#C8FF3E] text-[11px] font-semibold">
+              Ver en la biblioteca →
+            </Link>
+          </div>
+          {realEvents.map((ev) => (
+            <Link
+              key={ev.id}
+              href={`/player?id=${ev.id}`}
+              className="flex items-center gap-3 px-3.5 py-2.5 border-b border-[#20202A] last:border-0 hover:bg-white/2"
+            >
+              <span className="text-[12px] font-bold text-[#9E8CFF] tabular-nums w-11">{ev.matchClock}</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[12.5px] font-semibold">{ev.title}</span>
+                <span className="block text-[10.5px] text-[#8A8A98]">
+                  {ACTION_SHORT[ev.action]} · {ev.period}
+                  {originalTimecode(ev) ? ` · video ${originalTimecode(ev)}` : ""}
+                </span>
+              </span>
+              <span className="text-[#C8FF3E] text-[12px] font-semibold">Abrir clip →</span>
+            </Link>
+          ))}
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -30,7 +112,7 @@ export function PerfilBoard() {
             {player.displayName} · {player.squad}
           </h1>
           <p className="text-[11.5px] text-[#8A8A98] mt-[3px]">
-            Jugador genérico · {player.sampleClub} · {player.positionLabel}
+            Jugador genérico de muestra · {player.sampleClub} · {player.positionLabel}
           </p>
         </div>
         <div className="flex gap-1.5 flex-wrap">
@@ -50,7 +132,7 @@ export function PerfilBoard() {
           .filter((p) => p.role === "arquero" || p.id === player.id)
           .map((p) => (
             <Link key={p.id} href={`/perfil?id=${p.id}`} className={`chip${p.id === player.id ? " on" : ""}`}>
-              {p.displayName}
+              {p.source === "real" ? `${p.displayName} (real)` : p.displayName}
             </Link>
           ))}
       </div>

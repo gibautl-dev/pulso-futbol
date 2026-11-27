@@ -4,11 +4,11 @@ import { events, players } from "@/lib/fixture";
 
 export default function PlantelPage() {
   return (
-    <AppShell crumb="Plantel" crumbCurrent="Jugadores de muestra" path="/plantel" variant="side">
+    <AppShell crumb="Plantel" crumbCurrent="Plantel" path="/plantel" variant="side">
       <div>
-        <h1 className="text-[21px] font-bold tracking-tight">Plantel de muestra</h1>
+        <h1 className="text-[21px] font-bold tracking-tight">Plantel</h1>
         <p className="text-[11.5px] text-[#8A8A98] mt-1">
-          Jugadores genéricos para la demo Fase 1. El foco está en arqueros y pelota parada.
+          Emiliano Martínez con el partido real analizado, más jugadores genéricos de muestra para el prototipo.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -22,12 +22,19 @@ export default function PlantelPage() {
                 </div>
                 <div>
                   <b className="block">{p.displayName}</b>
-                  <span className="text-[11px] text-[#8A8A98]">{p.positionLabel} · {p.minutesLast6} min</span>
+                  <span className="text-[11px] text-[#8A8A98]">
+                    {p.positionLabel}
+                    {p.source === "real" ? " · 1 partido analizado" : ` · ${p.minutesLast6} min de muestra`}
+                  </span>
                 </div>
               </div>
               <div className="flex gap-1.5 mt-3">
                 <span className="st lime">{n} clips</span>
-                <span className="st lav">Carga {p.loadLabel}</span>
+                {p.source === "real" ? (
+                  <span className="st lime">Partido real</span>
+                ) : (
+                  <span className="st lav">Carga {p.loadLabel} · muestra</span>
+                )}
               </div>
             </Link>
           );

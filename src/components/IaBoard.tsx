@@ -7,13 +7,19 @@ import { matchById, playerById } from "@/lib/fixture";
 import type { AskResult } from "@/lib/types";
 import { PitchThumb } from "./PitchThumb";
 
-const SUGGESTIONS = [
+const REAL_SUGGESTIONS = [
+  "Mostrame las atajadas de Dibu contra Brentford",
+  "Córners en contra contra Brentford y el gol del 1-0",
+  "Qué pasó en el mano a mano del minuto 82",
+];
+
+const SAMPLE_SUGGESTIONS = [
   "Mostrame todas las salidas aéreas del Arquero #1 bajo presión en los últimos 4 partidos",
   "Córners en contra al primer palo",
   "Penales atajados del Arquero #12",
-  "Distribución bajo presión de ambos arqueros",
-  "Pérdida de referencia en pelota parada",
 ];
+
+const SUGGESTIONS = [...REAL_SUGGESTIONS, ...SAMPLE_SUGGESTIONS];
 
 export function IaBoard() {
   const [query, setQuery] = useState(SUGGESTIONS[0]);
@@ -77,8 +83,17 @@ export function IaBoard() {
         </div>
       </form>
 
-      <div className="flex flex-wrap gap-1.5">
-        {SUGGESTIONS.map((s) => (
+      <div className="flex flex-wrap gap-1.5 items-center">
+        <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Partido real</span>
+        {REAL_SUGGESTIONS.map((s) => (
+          <button key={s} className="chip tag" onClick={() => void ask(s)}>
+            {s.length > 56 ? `${s.slice(0, 56)}…` : s}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-1.5 items-center">
+        <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Muestra</span>
+        {SAMPLE_SUGGESTIONS.map((s) => (
           <button key={s} className="chip" onClick={() => void ask(s)}>
             {s.length > 52 ? `${s.slice(0, 52)}…` : s}
           </button>
@@ -94,7 +109,7 @@ export function IaBoard() {
             <b className="text-[13px]">{result.clips.length} clips etiquetados encontrados</b>
             <span className="text-[10.5px] text-[#8A8A98]">
               {result.source === "openai" ? "Redacción con modelo · " : "Motor sobre eventos · "}
-              video etiquetado de muestra
+              {result.clips.some((c) => c.source === "real") ? "incluye clips reales de Brentford vs Chelsea" : "video etiquetado de muestra"}
             </span>
           </div>
 

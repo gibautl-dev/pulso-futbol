@@ -13,6 +13,7 @@ export const FILTER_GROUPS: FilterGroup[] = [
       { id: "salidas", label: "Salidas aéreas / centros", actions: ["salida_aerea"] },
       { id: "pies", label: "Juego con los pies / bajo presión", actions: ["distribucion_presion"] },
       { id: "penales", label: "Penales", actions: ["penal"] },
+      { id: "goles_recibidos", label: "Goles recibidos", actions: ["gol_recibido"] },
     ],
   },
   {
@@ -71,6 +72,7 @@ export const ACTION_LABEL: Record<ActionKey, string> = {
   tiro_libre_lateral: "Tiro libre lateral",
   tiro_libre_frontal: "Tiro libre frontal",
   marca_zona: "Marcas / zonas",
+  gol_recibido: "Gol recibido",
 };
 
 export const ACTION_SHORT: Record<ActionKey, string> = {
@@ -93,6 +95,7 @@ export const ACTION_SHORT: Record<ActionKey, string> = {
   tiro_libre_lateral: "Tiro libre",
   tiro_libre_frontal: "Tiro libre",
   marca_zona: "Zona",
+  gol_recibido: "Gol recibido",
 };
 
 export function actionsForGroup(groupId: "arqueros" | "pelota_parada"): ActionKey[] {

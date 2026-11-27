@@ -12,7 +12,7 @@ import {
 const NAV = [
   { href: "/plantel", label: "Plantel", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
   { href: "/clips", label: "Video etiquetado", icon: IconVideo, match: (p: string) => p === "/" || p.startsWith("/clips") || p.startsWith("/player") },
-  { href: "/perfil?id=gk-1", label: "Datos y carga", icon: IconDatos, match: (p: string) => p.startsWith("/perfil") },
+  { href: "/perfil?id=gk-dibu", label: "Datos y carga", icon: IconDatos, match: (p: string) => p.startsWith("/perfil") },
   { href: "/comparador", label: "Comparador", icon: IconComparador, match: (p: string) => p.startsWith("/comparador") },
   { href: "/rivales", label: "Rivales", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
   { href: "/ia", label: "Asistente IA", icon: IconIA, match: (p: string) => p.startsWith("/ia") },
@@ -52,7 +52,7 @@ export function AppShell({
         <div className="crumb">
           / {crumb} / <b>{crumbCurrent}</b>
         </div>
-        <div className="pill-proto">Prototipo ilustrativo · Datos de muestra</div>
+        <div className="pill-proto">Prototipo · Partido real Brentford vs Chelsea + muestra</div>
         <div className="av" title="Cuerpo técnico">
           CT
         </div>

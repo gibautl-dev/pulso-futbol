@@ -22,13 +22,16 @@ export type ActionKey =
   | "corner_contra_segundo_palo"
   | "tiro_libre_lateral"
   | "tiro_libre_frontal"
-  | "marca_zona";
+  | "marca_zona"
+  | "gol_recibido";
 
 export type FilterGroup = {
   id: "arqueros" | "pelota_parada";
   label: string;
   subgroups: { id: string; label: string; actions: ActionKey[] }[];
 };
+
+export type DataSource = "real" | "sample";
 
 export type Player = {
   id: string;
@@ -46,6 +49,7 @@ export type Player = {
   sprintsPerMatch: number | null;
   startsLast6: number;
   initials: string;
+  source?: DataSource;
 };
 
 export type Match = {
@@ -54,6 +58,8 @@ export type Match = {
   sequence: number;
   videoPath: string;
   durationSeconds: number;
+  source?: DataSource;
+  notes?: string;
 };
 
 export type EventClip = {
@@ -71,6 +77,10 @@ export type EventClip = {
   clipDurationSeconds: number;
   tags: string[];
   pressure: boolean;
+  source?: DataSource;
+  clipPath?: string;
+  actionOffsetSeconds?: number;
+  sourceVideoTimecode?: string;
 };
 
 export type Metric = {

@@ -32,20 +32,23 @@ const ACTION_TERMS: { action: ActionKey; terms: string[] }[] = [
   { action: "tiro_libre_lateral", terms: ["tiro libre lateral", "tiros libres laterales"] },
   { action: "tiro_libre_frontal", terms: ["tiro libre frontal", "tiros libres frontales"] },
   { action: "marca_zona", terms: ["marca", "marcas", "zona", "zonas", "barrera"] },
+  { action: "gol_recibido", terms: ["gol recibido", "goles recibidos", "gol 3 0", "3 0", "90+4", "90 + 4", "anadido"] },
 ];
 
 function detectPlayers(q: string): string[] {
   const ids = new Set<string>();
+  if (/(dibu|emiliano|martinez)/.test(q) || /(brentford|chelsea)/.test(q)) {
+    ids.add("gk-dibu");
+  }
   if (/(arquero\s*#?\s*1\b|#\s*1\b|arquero 1)/.test(q) && !/12/.test(q.match(/arquero\s*#?\s*1\d?/)?.[0] ?? "")) {
-    if (/(#\s*1\b|arquero\s*#?\s*1\b)/.test(q) && !/#\s*12/.test(q) && !/arquero\s*#?\s*12/.test(q)) {
+    if (/(#\s*1\b|arquero\s*#?\s*1\b)/.test(q) && !/#\s*12/.test(q) && !/arquero\s*#?\s*12/.test(q) && !/(dibu|emiliano|martinez|brentford|chelsea)/.test(q)) {
       ids.add("gk-1");
     }
   }
   if (/#\s*12|arquero\s*#?\s*12/.test(q)) ids.add("gk-12");
   if (/#\s*8|volante\s*#?\s*8/.test(q)) ids.add("mid-8");
   if (/#\s*9|delantero\s*#?\s*9/.test(q)) ids.add("fwd-9");
-  // if both 1 and 12 mentioned, keep both
-  if (/#\s*1\b/.test(q) && !/#\s*12/.test(q) && !/arquero\s*#?\s*12/.test(q) && /arquero|#\s*1/.test(q)) {
+  if (/#\s*1\b/.test(q) && !/#\s*12/.test(q) && !/arquero\s*#?\s*12/.test(q) && /arquero|#\s*1/.test(q) && !/(dibu|emiliano|martinez|brentford|chelsea)/.test(q)) {
     ids.add("gk-1");
   }
   return [...ids];
@@ -99,9 +102,17 @@ export function searchEvents(query: string, pool: EventClip[] = events): EventCl
   let result = pool.slice();
   if (playerIds.length) result = result.filter((e) => playerIds.includes(e.playerId));
   if (nMatches) {
-    const maxSeq = Math.max(...pool.map((e) => matchById(e.matchId)?.sequence ?? 0));
-    const minSeq = maxSeq - nMatches + 1;
-    result = result.filter((e) => (matchById(e.matchId)?.sequence ?? 0) >= minSeq);
+    const sampleOnly = result.filter((e) => matchById(e.matchId)?.source !== "real");
+    const realOnly = result.filter((e) => matchById(e.matchId)?.source === "real");
+    if (playerIds.includes("gk-dibu") && !playerIds.some((id) => id !== "gk-dibu")) {
+      // Un solo partido real analizado: no recortar ni mezclar con la muestra.
+      result = realOnly.length ? realOnly : result;
+    } else {
+      const basis = sampleOnly.length ? sampleOnly : result;
+      const maxSeq = Math.max(...basis.map((e) => matchById(e.matchId)?.sequence ?? 0));
+      const minSeq = maxSeq - nMatches + 1;
+      result = basis.filter((e) => (matchById(e.matchId)?.sequence ?? 0) >= minSeq);
+    }
   }
   if (actions.length) result = result.filter((e) => actions.includes(e.action));
   if (wantPressure) {
@@ -135,7 +146,7 @@ export function buildDraft(query: string, clips: EventClip[]): { draft: string; 
   if (!clips.length) {
     return {
       draft:
-        "No encontré jugadas etiquetadas que coincidan con esa consulta en la muestra. Probá con un arquero (#1 o #12), un tipo de atajada, una salida aérea o una situación de pelota parada.",
+        "No encontré jugadas etiquetadas que coincidan con esa consulta. Probá con Dibu Martínez en Brentford vs Chelsea, un arquero de muestra (#1 o #12), un tipo de atajada o una situación de pelota parada.",
       highlights: [],
     };
   }

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ACTION_LABEL, ACTION_SHORT, FILTER_GROUPS } from "@/lib/catalog";
-import { events, matchById, playerById } from "@/lib/fixture";
+import { DIBU_ID, REAL_NOTICE } from "@/data/real-brentford-chelsea";
+import { events, isRealEvent, matchById, originalTimecode, playerById } from "@/lib/fixture";
 import type { ActionKey, Category, EventClip } from "@/lib/types";
 import { IconPlay, IconSearch } from "./Icons";
 import { PitchThumb } from "./PitchThumb";
@@ -77,7 +78,7 @@ export function ClipsBoard() {
         <div>
           <h1 className="text-[21px] font-bold tracking-tight">Biblioteca de clips</h1>
           <p className="text-[11.5px] text-[#8A8A98] mt-1">
-            {events.length} jugadas etiquetadas · arqueros y pelota parada · ordenadas por partido y minuto
+            {events.filter(isRealEvent).length} clips reales de Dibu Martínez en Brentford vs Chelsea + {events.filter((e) => !isRealEvent(e)).length} jugadas de muestra
           </p>
         </div>
         <form
@@ -108,7 +109,12 @@ export function ClipsBoard() {
           <button className={`chip${category === "pelota_parada" ? " on" : ""}`} onClick={() => setCategory("pelota_parada")}>
             Pelota parada
           </button>
-          <span className="chip tag">Últimos 6 partidos</span>
+          <button
+            className={`chip tag${players.includes(DIBU_ID) ? " on" : ""}`}
+            onClick={() => setParams({ players: players.includes(DIBU_ID) ? null : DIBU_ID, category: null, actions: null })}
+          >
+            Partido real · Dibu Martínez
+          </button>
           {players.map((id) => {
             const p = playerById(id);
             return p ? (
@@ -138,26 +144,67 @@ export function ClipsBoard() {
         ))}
       </div>
 
-      <div className="card overflow-hidden">
-        <div className="flex text-[9.5px] tracking-[1px] text-[#6E6E7C] font-bold px-3.5 py-2.5 border-b border-[#24242E]">
-          <span className="w-[92px] mr-[13px]">CLIP</span>
-          <span className="flex-1">JUGADA</span>
-          <span className="w-12 text-right">MINUTO</span>
-          <span className="w-8" />
-        </div>
-        {filtered.map((clip, i) => (
-          <ClipRow key={clip.id} clip={clip} active={i === 0} />
-        ))}
-        {filtered.length === 0 ? (
-          <p className="px-4 py-8 text-sm text-[#8A8A98]">No hay clips con esos filtros. Probá otra categoría o limpiá la búsqueda.</p>
-        ) : null}
-      </div>
-      <div className="flex justify-between text-[10.5px] text-[#6E6E7C]">
-        <span>
-          Mostrando {filtered.length} de {events.length} clips
-        </span>
-        <span>Jugadores genéricos · Sin datos reales</span>
-      </div>
+      {(() => {
+        const realClips = filtered.filter(isRealEvent);
+        const sampleClips = filtered.filter((e) => !isRealEvent(e));
+        return (
+          <>
+            {realClips.length > 0 ? (
+              <div className="card overflow-hidden">
+                <div className="px-3.5 py-3 border-b border-[#24242E] flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="st lime">Partido real analizado</span>
+                      <h2 className="text-[14px] font-bold">Emiliano “Dibu” Martínez · Brentford 3-0 Chelsea (18 sep 2026)</h2>
+                    </div>
+                    <p className="text-[10.5px] text-[#8A8A98] mt-1">Premier League Fecha 5 · 9 clips verificados en imagen · {REAL_NOTICE}</p>
+                  </div>
+                </div>
+                <div className="flex text-[9.5px] tracking-[1px] text-[#6E6E7C] font-bold px-3.5 py-2.5 border-b border-[#24242E]">
+                  <span className="w-[92px] mr-[13px]">CLIP</span>
+                  <span className="flex-1">JUGADA</span>
+                  <span className="w-12 text-right">MINUTO</span>
+                  <span className="w-8" />
+                </div>
+                {realClips.map((clip, i) => (
+                  <ClipRow key={clip.id} clip={clip} active={i === 0} />
+                ))}
+              </div>
+            ) : null}
+
+            {sampleClips.length > 0 ? (
+              <div className="card overflow-hidden">
+                <div className="px-3.5 py-2.5 border-b border-[#24242E] flex items-center justify-between">
+                  <span className="text-[12px] font-semibold">Datos de muestra del prototipo</span>
+                  <span className="st lav">Jugadores genéricos · no son estadísticas reales</span>
+                </div>
+                <div className="flex text-[9.5px] tracking-[1px] text-[#6E6E7C] font-bold px-3.5 py-2.5 border-b border-[#24242E]">
+                  <span className="w-[92px] mr-[13px]">CLIP</span>
+                  <span className="flex-1">JUGADA</span>
+                  <span className="w-12 text-right">MINUTO</span>
+                  <span className="w-8" />
+                </div>
+                {sampleClips.map((clip) => (
+                  <ClipRow key={clip.id} clip={clip} active={false} />
+                ))}
+              </div>
+            ) : null}
+
+            {filtered.length === 0 ? (
+              <p className="px-4 py-8 text-sm text-[#8A8A98]">No hay clips con esos filtros. Probá otra categoría o limpiá la búsqueda.</p>
+            ) : null}
+
+            <div className="flex justify-between text-[10.5px] text-[#6E6E7C] flex-wrap gap-2">
+              <span>
+                Mostrando {filtered.length} de {events.length} clips
+                {realClips.length ? ` · ${realClips.length} reales` : ""}
+                {sampleClips.length ? ` · ${sampleClips.length} de muestra` : ""}
+              </span>
+              <span>El partido real y la muestra están rotulados por separado</span>
+            </div>
+          </>
+        );
+      })()}
     </>
   );
 }
@@ -177,8 +224,10 @@ function ClipRow({ clip, active }: { clip: EventClip; active: boolean }) {
         <div className="text-[12.8px] font-semibold truncate">{clip.title}</div>
         <div className="text-[10.8px] text-[#8A8A98] mt-[3px]">
           {player?.displayName} · {match?.label} · {clip.period === "1T" ? "1.º tiempo" : "2.º tiempo"}
+          {originalTimecode(clip) ? ` · video ${originalTimecode(clip)}` : ""}
         </div>
         <div className="flex gap-1.5 mt-1.5 flex-wrap">
+          {isRealEvent(clip) ? <span className="tg">Real</span> : <span className="tg lav">Muestra</span>}
           <span className={accent === "lavender" ? "tg lav" : "tg"}>{ACTION_SHORT[clip.action]}</span>
           {clip.pressure ? <span className="tg amb">Bajo presión</span> : null}
         </div>

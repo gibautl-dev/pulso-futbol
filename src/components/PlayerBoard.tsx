@@ -4,8 +4,21 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ACTION_SHORT } from "@/lib/catalog";
-import { defaultEvent, eventById, eventsForMatch, formatClock, matchById, playerById } from "@/lib/fixture";
+import {
+  clipSrc,
+  defaultEvent,
+  eventById,
+  eventsForMatch,
+  formatClock,
+  isRealEvent,
+  matchById,
+  originalTimecode,
+  playerById,
+  seekSeconds,
+} from "@/lib/fixture";
 import type { ActionKey, EventClip } from "@/lib/types";
+
+const MATCH_TIMELINE_END = 96 * 60;
 
 export function PlayerBoard() {
   const params = useSearchParams();
@@ -15,30 +28,36 @@ export function PlayerBoard() {
   const match = matchById(current.matchId)!;
   const list = eventsForMatch(current.matchId);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [videoTime, setVideoTime] = useState(current.videoSeekSeconds);
+  const [videoTime, setVideoTime] = useState(seekSeconds(current));
   const [playing, setPlaying] = useState(false);
   const [actionFilter, setActionFilter] = useState<ActionKey | "all">("all");
   const [onlyPlayer, setOnlyPlayer] = useState(false);
 
+  const real = isRealEvent(current);
+  const src = clipSrc(current);
+  const actionSeek = seekSeconds(current);
+  const mediaDuration = real ? current.clipDurationSeconds : match.durationSeconds;
+
   useEffect(() => {
     const ev = eventById(params.get("id") ?? "");
-    if (ev) {
-      setCurrentId(ev.id);
-      seekTo(ev, true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (ev) setCurrentId(ev.id);
   }, [params]);
 
-  function seekTo(ev: EventClip, autoplay = true) {
-    setCurrentId(ev.id);
+  useEffect(() => {
+    const ev = eventById(currentId) ?? current;
     const el = videoRef.current;
     if (!el) return;
+    const target = seekSeconds(ev) + 0.05;
     const go = () => {
-      el.currentTime = ev.videoSeekSeconds + 0.05;
-      if (autoplay) void el.play();
+      el.currentTime = target;
+      void el.play();
     };
     if (el.readyState >= 1) go();
     else el.addEventListener("loadedmetadata", go, { once: true });
+  }, [currentId, src]);
+
+  function select(ev: EventClip) {
+    setCurrentId(ev.id);
   }
 
   const visible = useMemo(() => {
@@ -50,15 +69,11 @@ export function PlayerBoard() {
   }, [list, actionFilter, onlyPlayer, current.playerId]);
 
   const displayClock = useMemo(() => {
-    const offset = videoTime - current.videoSeekSeconds;
-    return formatClock(current.matchClockSeconds + Math.max(0, offset));
-  }, [videoTime, current]);
+    const offset = videoTime - actionSeek;
+    return formatClock(current.matchClockSeconds + offset);
+  }, [videoTime, current, actionSeek]);
 
-  const markers = list.map((e) => ({
-    ev: e,
-    left: `${(e.videoSeekSeconds / match.durationSeconds) * 100}%`,
-  }));
-
+  const sourceCode = originalTimecode(current);
   const player = playerById(current.playerId);
   const actionsInMatch = [...new Set(list.map((e) => e.action))];
 
@@ -70,38 +85,40 @@ export function PlayerBoard() {
             {match.label} · {current.period === "1T" ? "1.º tiempo" : "2.º tiempo"}
           </h1>
           <p className="text-[11.5px] text-[#8A8A98] mt-1">
-            Cámara táctica · HD · clic en una etiqueta para saltar al segundo exacto
+            {real
+              ? "Clip real recortado y verificado en imagen · salto al segundo exacto de la acción"
+              : "Cámara táctica de muestra · HD · clic en una etiqueta para saltar al segundo exacto"}
           </p>
         </div>
+        {real ? <span className="st lime">Partido real analizado</span> : <span className="st lav">Datos de muestra</span>}
       </div>
 
       <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1.4fr)_340px] flex-1 min-h-0">
         <div className="card overflow-hidden flex flex-col min-h-0">
           <div className="relative bg-[#162316]">
             <video
+              key={src}
               ref={videoRef}
-              src={match.videoPath}
+              src={src}
               className="w-full aspect-video bg-black"
               controls
               playsInline
               preload="auto"
               onTimeUpdate={(e) => {
-                const t = e.currentTarget.currentTime;
-                setVideoTime(t);
-                const hit = [...list].reverse().find((ev) => t >= ev.videoSeekSeconds - 0.15);
-                if (hit && hit.id !== currentId) setCurrentId(hit.id);
+                setVideoTime(e.currentTarget.currentTime);
               }}
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
             />
-            <div className="absolute left-3 top-3 flex items-center gap-2">
-              <span className="st lime tabular-nums">{displayClock}</span>
+            <div className="absolute left-3 top-3 flex items-center gap-2 flex-wrap">
+              <span className="st lime tabular-nums">{current.matchClock}</span>
+              {sourceCode ? <span className="st tabular-nums">Video original {sourceCode}</span> : null}
               <span className="st lav uppercase">
                 {ACTION_SHORT[current.action]} · {player?.displayName}
               </span>
             </div>
             <div className="absolute right-3 top-3 text-[10px] font-semibold text-[#C9C3FF] bg-black/60 px-2 py-1 rounded">
-              {playing ? "EN REPRODUCCIÓN" : "PAUSA"} · {formatClock(videoTime)} / {formatClock(match.durationSeconds)}
+              {playing ? "EN REPRODUCCIÓN" : "PAUSA"} · {formatClock(videoTime)} / {formatClock(mediaDuration)}
             </div>
             <div className="absolute left-3 bottom-12 st lime pointer-events-none">{current.title}</div>
           </div>
@@ -111,45 +128,63 @@ export function PlayerBoard() {
               onClick={(ev) => {
                 const rect = ev.currentTarget.getBoundingClientRect();
                 const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
-                const t = ratio * match.durationSeconds;
-                const nearest = list.reduce((a, b) =>
-                  Math.abs(a.videoSeekSeconds - t) < Math.abs(b.videoSeekSeconds - t) ? a : b,
-                );
-                seekTo(nearest);
+                const t = ratio * mediaDuration;
+                const el = videoRef.current;
+                if (el) el.currentTime = t;
               }}
             >
               <div
                 className="absolute top-0 bottom-0 bg-[#C8FF3E]/40 rounded-full"
-                style={{ width: `${(videoTime / match.durationSeconds) * 100}%` }}
+                style={{ width: `${mediaDuration ? (videoTime / mediaDuration) * 100 : 0}%` }}
               />
-              {markers.map(({ ev, left }) => (
-                <button
-                  key={ev.id}
-                  title={`${ev.matchClock} · ${ev.title}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    seekTo(ev);
-                  }}
-                  className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full ${
-                    ev.id === current.id ? "bg-[#C8FF3E] scale-125" : ev.category === "pelota_parada" ? "bg-[#9E8CFF]" : "bg-[#C8FF3E]/80"
-                  }`}
-                  style={{ left }}
-                />
-              ))}
+              <button
+                title="Segundo exacto de la acción"
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#C8FF3E] scale-125"
+                style={{ left: `${mediaDuration ? (actionSeek / mediaDuration) * 100 : 0}%` }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const el = videoRef.current;
+                  if (el) el.currentTime = actionSeek;
+                }}
+              />
             </div>
-            <div className="flex justify-between text-[10.5px] text-[#8A8A98] mt-2">
+            {real ? (
+              <div className="relative h-3 rounded-full bg-[#24242E] cursor-pointer mt-2">
+                {list.map((ev) => (
+                  <button
+                    key={ev.id}
+                    title={`${ev.matchClock} · ${ev.title}`}
+                    onClick={() => select(ev)}
+                    className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full ${
+                      ev.id === current.id
+                        ? "bg-[#C8FF3E] scale-125"
+                        : ev.category === "pelota_parada"
+                          ? "bg-[#9E8CFF]"
+                          : "bg-[#C8FF3E]/80"
+                    }`}
+                    style={{ left: `${(ev.matchClockSeconds / MATCH_TIMELINE_END) * 100}%` }}
+                  />
+                ))}
+              </div>
+            ) : null}
+            <div className="flex justify-between text-[10.5px] text-[#8A8A98] mt-2 gap-3 flex-wrap">
               <span>
-                {displayClock} / 90:00 <span className="text-[#6E6E7C]">(reloj de partido de muestra)</span>
+                Reloj de partido {displayClock}
+                {sourceCode ? <span className="text-[#C9C3FF]"> · timecode original {sourceCode}</span> : null}
+                {!real ? <span className="text-[#6E6E7C]"> (reloj de partido de muestra)</span> : null}
               </span>
-              <span>Clic → segundo exacto</span>
+              <span>Clic → segundo exacto de la acción</span>
             </div>
+            {real && current.detail ? (
+              <p className="text-[11.5px] text-[#DADAE3] leading-relaxed mt-2">{current.detail}</p>
+            ) : null}
           </div>
         </div>
 
         <div className="card overflow-hidden flex flex-col min-h-0">
           <div className="px-3.5 py-3 border-b border-[#24242E]">
             <div className="flex items-center justify-between">
-              <b className="text-[13px]">Jugadas detectadas</b>
+              <b className="text-[13px]">{real ? "Jugadas verificadas" : "Jugadas detectadas"}</b>
               <span className="text-[10.5px] text-[#8A8A98]">({visible.length})</span>
             </div>
             <div className="flex flex-wrap gap-1.5 mt-2">
@@ -171,10 +206,11 @@ export function PlayerBoard() {
             {visible.map((ev) => {
               const on = ev.id === current.id;
               const pl = playerById(ev.playerId);
+              const code = originalTimecode(ev);
               return (
                 <button
                   key={ev.id}
-                  onClick={() => seekTo(ev)}
+                  onClick={() => select(ev)}
                   className={`w-full text-left px-3.5 py-2.5 border-b border-[#20202A] flex gap-3 items-start ${
                     on ? "bg-[rgba(200,255,62,.08)] shadow-[inset_3px_0_0_#C8FF3E]" : ""
                   }`}
@@ -184,6 +220,7 @@ export function PlayerBoard() {
                     <span className="block text-[12.5px] font-semibold">{ev.title}</span>
                     <span className="block text-[10.5px] text-[#8A8A98] mt-0.5">
                       {ACTION_SHORT[ev.action]} · {pl?.displayName}
+                      {code ? ` · ${code}` : ""}
                       {on ? ` · ${Math.round(ev.clipDurationSeconds)} s` : ""}
                     </span>
                   </span>
@@ -191,8 +228,12 @@ export function PlayerBoard() {
               );
             })}
           </div>
-          <div className="px-3.5 py-2 text-[10.5px] text-[#6E6E7C] border-t border-[#24242E] flex justify-between">
-            <span>Prototipo ilustrativo · Datos de muestra</span>
+          <div className="px-3.5 py-2 text-[10.5px] text-[#6E6E7C] border-t border-[#24242E] flex justify-between gap-2">
+            <span>
+              {real
+                ? "Partido real analizado · 9 clips verificados en imagen"
+                : "Prototipo ilustrativo · Datos de muestra"}
+            </span>
             <Link href="/clips" className="text-[#C8FF3E]">
               Volver a la biblioteca
             </Link>
