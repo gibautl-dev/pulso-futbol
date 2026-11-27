@@ -163,7 +163,7 @@ export function buildDraft(query: string, clips: EventClip[]): { draft: string; 
   }
   const highlights: string[] = [];
   if (losses.length) {
-    const tip = `Para la charla: revisar los ${losses.length} clip${losses.length === 1 ? "" : "s"} con pérdida de referencia en pelota parada.`;
+    const tip = `Para la charla: revisar ${losses.length === 1 ? "el clip" : `los ${losses.length} clips`} con pérdida de referencia en pelota parada.`;
     lines.push(tip);
     highlights.push(tip);
   } else {
