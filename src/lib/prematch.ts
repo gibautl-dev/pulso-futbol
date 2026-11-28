@@ -59,7 +59,7 @@ export function isPrematchQuery(q: string): boolean {
 export function buildPrematchReport(rivalId?: string): PrematchReport {
   const rival = RIVALS.find((r) => r.id === rivalId) ?? RIVALS[0];
   const keepers = ["gk-1", "gk-12"].map(keeperLine).filter((x): x is { name: string; line: string } => Boolean(x));
-  const realNote = `Bloque real (aparte): Emiliano “Dibu” Martínez · Brentford 3-0 Chelsea, 18 sep 2026 · ${real.length} clips verificados. No se mezclan con las cifras de muestra.`;
+  const realNote = `Bloque real (aparte): Brentford 3-0 Chelsea (18 sep 2026) y Argentina 3-0 Benín (6 oct 2026) · ${real.length} clips verificados. No se mezclan con las cifras de muestra.`;
   const offensive = OFFENSE.map((row) => ({ label: row.label, value: count(sample, (e) => e.action === row.action) }));
   const defensive = [
     ...DEFENSE.map((row) => ({ label: row.label, value: count(sample, (e) => e.action === row.action) })),

@@ -52,7 +52,7 @@ export function AppShell({
         <div className="crumb">
           / {crumb} / <b>{crumbCurrent}</b>
         </div>
-        <div className="pill-proto">Prototipo · Partido real Brentford vs Chelsea + muestra</div>
+        <div className="pill-proto">Prototipo · 2 partidos reales + muestra</div>
         <div className="av" title="Cuerpo técnico">
           CT
         </div>

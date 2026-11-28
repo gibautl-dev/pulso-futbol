@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ACTION_SHORT } from "@/lib/catalog";
+import { ACTION_LABEL, ACTION_SHORT } from "@/lib/catalog";
 import {
   DROP_ZONES,
   GOAL_CELLS,
@@ -204,7 +204,7 @@ export function PlayerBoard() {
               </button>
               {actionsInMatch.map((a) => (
                 <button key={a} className={`chip${actionFilter === a ? " on" : ""}`} onClick={() => setActionFilter(a)}>
-                  {ACTION_SHORT[a]}
+                  {ACTION_LABEL[a]}
                 </button>
               ))}
               <button className={`chip${onlyPlayer ? " tag on" : ""}`} onClick={() => setOnlyPlayer((v) => !v)}>
@@ -242,7 +242,7 @@ export function PlayerBoard() {
           <div className="px-3.5 py-2 text-[10.5px] text-[#6E6E7C] border-t border-[#24242E] flex justify-between gap-2">
             <span>
               {real
-                ? "Partido real analizado · 9 clips verificados en imagen"
+                ? `Partido real analizado · ${list.length} clips verificados en imagen`
                 : "Prototipo ilustrativo · Datos de muestra"}
             </span>
             <Link href="/clips" className="text-[#C8FF3E]">

@@ -24,6 +24,7 @@ const ACTION_TERMS: { action: ActionKey; terms: string[] }[] = [
   { action: "corner_favor_corto", terms: ["corner a favor corto", "jugada corta"] },
   { action: "corner_favor_primer_palo", terms: ["corner a favor primer palo"] },
   { action: "corner_favor_segundo_palo", terms: ["corner a favor segundo palo"] },
+  { action: "corner_favor_centro", terms: ["corner a favor centro", "centro al area"] },
   { action: "corner_contra_cerrado", terms: ["corner en contra cerrado", "corner contra cerrado"] },
   { action: "corner_contra_abierto", terms: ["corner en contra abierto", "corner contra abierto"] },
   { action: "corner_contra_corto", terms: ["corner en contra corto"] },
@@ -40,6 +41,9 @@ function detectPlayers(q: string): string[] {
   if (/(dibu|emiliano|martinez)/.test(q) || /(brentford|chelsea)/.test(q)) {
     ids.add("gk-dibu");
   }
+  if (/(messi|pelota parada a favor)/.test(q) || (/(benin)/.test(q) && /(corner|tiro libre|tiros libres|pelota parada|messi|gol)/.test(q) && !/(dibu|emiliano|martinez)/.test(q))) {
+    ids.add("team-arg-pelota-parada");
+  }
   if (/(arquero\s*#?\s*1\b|#\s*1\b|arquero 1)/.test(q) && !/12/.test(q.match(/arquero\s*#?\s*1\d?/)?.[0] ?? "")) {
     if (/(#\s*1\b|arquero\s*#?\s*1\b)/.test(q) && !/#\s*12/.test(q) && !/arquero\s*#?\s*12/.test(q) && !/(dibu|emiliano|martinez|brentford|chelsea)/.test(q)) {
       ids.add("gk-1");
@@ -52,6 +56,13 @@ function detectPlayers(q: string): string[] {
     ids.add("gk-1");
   }
   return [...ids];
+}
+
+function detectMatches(q: string): string[] {
+  const ids: string[] = [];
+  if (/(benin)/.test(q)) ids.push("m-argentina-benin-2026-10-06");
+  if (/(brentford)/.test(q)) ids.push("m-brentford-chelsea-2026-09-18");
+  return ids;
 }
 
 function lastNMatches(q: string): number | null {
@@ -70,15 +81,16 @@ function detectActions(q: string): ActionKey[] {
     found.push("atajada_primer_palo", "atajada_mano_cambiada", "atajada_mano_a_mano");
   }
   if (found.length === 0 && /\bsalidas?\b/.test(q)) found.push("salida_aerea");
+  if (found.length === 0 && /\btiros? libres?\b/.test(q)) found.push("tiro_libre_lateral", "tiro_libre_frontal");
   if (/\bpelota parada\b|\bset piece\b|\bbalón parado\b|\bbalon parado\b/.test(q)) {
     return [...new Set([...found, ...actionsForGroup("pelota_parada")])];
   }
   if (/\bcorners?\b|\bcórners?\b/.test(q) && found.length === 0) {
-    if (/en contra|contra/.test(q)) {
-      return actionsForGroup("pelota_parada").filter((a) => a.startsWith("corner_contra"));
-    }
     if (/a favor|favor/.test(q)) {
       return actionsForGroup("pelota_parada").filter((a) => a.startsWith("corner_favor"));
+    }
+    if (/en contra|contra/.test(q)) {
+      return actionsForGroup("pelota_parada").filter((a) => a.startsWith("corner_contra"));
     }
     return actionsForGroup("pelota_parada").filter((a) => a.startsWith("corner_"));
   }
@@ -100,6 +112,8 @@ export function searchEvents(query: string, pool: EventClip[] = events): EventCl
   const loss = /perdida de referencia/.test(q);
 
   let result = pool.slice();
+  const matchIds = detectMatches(q);
+  if (matchIds.length) result = result.filter((e) => matchIds.includes(e.matchId));
   if (playerIds.length) result = result.filter((e) => playerIds.includes(e.playerId));
   if (nMatches) {
     const sampleOnly = result.filter((e) => matchById(e.matchId)?.source !== "real");
@@ -146,7 +160,7 @@ export function buildDraft(query: string, clips: EventClip[]): { draft: string; 
   if (!clips.length) {
     return {
       draft:
-        "No encontré jugadas etiquetadas que coincidan con esa consulta. Probá con Dibu Martínez en Brentford vs Chelsea, un arquero de muestra (#1 o #12), un tipo de atajada o una situación de pelota parada.",
+        "No encontré jugadas etiquetadas que coincidan con esa consulta. Probá con Dibu Martínez en Brentford vs Chelsea o Argentina vs Benín, la pelota parada a favor contra Benín, un arquero de muestra (#1 o #12), un tipo de atajada o una situación de pelota parada.",
       highlights: [],
     };
   }
@@ -156,10 +170,10 @@ export function buildDraft(query: string, clips: EventClip[]): { draft: string; 
   const pressure = clips.filter((c) => c.pressure);
   const losses = clips.filter((c) => c.tags.some((t) => fold(t).includes("perdida de referencia")));
   const byAction = new Map<string, number>();
-  for (const c of clips) byAction.set(c.action, (byAction.get(c.action) ?? 0) + 1);
+  for (const c of clips) byAction.set(ACTION_SHORT[c.action], (byAction.get(ACTION_SHORT[c.action]) ?? 0) + 1);
   const actionSummary = [...byAction.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([a, n]) => `${n} ${ACTION_SHORT[a as ActionKey].toLowerCase()}`)
+    .map(([label, n]) => `${n} ${label.toLowerCase()}`)
     .join(", ");
 
   const subject = players.length === 1 ? players[0] : players.join(" y ");

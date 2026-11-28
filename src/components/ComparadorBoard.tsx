@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { DIBU_ID, REAL_COUNTS, REAL_NOTICE, realEvents } from "@/data/real-brentford-chelsea";
+import { DIBU_ID } from "@/data/real-brentford-chelsea";
+import { REAL_PROFILES } from "@/data/real-matches";
 import { ACTION_SHORT } from "@/lib/catalog";
-import { eventById, metrics, playerById } from "@/lib/fixture";
+import { eventById, events, metrics, playerById } from "@/lib/fixture";
 import type { ActionKey } from "@/lib/types";
 
 const LEFT = "gk-1";
@@ -28,51 +29,56 @@ export function ComparadorBoard() {
 
   return (
     <>
-      <div className="card p-4 flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="st lime">Partido real analizado</span>
-              <h2 className="text-[16px] font-bold">Emiliano “Dibu” Martínez · Brentford vs Chelsea (18 sep 2026)</h2>
-            </div>
-            <p className="text-[11px] text-[#C9C3FF] mt-1 leading-relaxed">{REAL_NOTICE}</p>
-          </div>
-          <Link href={`/perfil?id=${DIBU_ID}`} className="cta">
-            Ver ficha del partido →
-          </Link>
-        </div>
-        <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-5">
-          {REAL_COUNTS.map((row) => (
-            <div key={row.key} className="border border-[#24242E] rounded-[10px] p-3 bg-[#121218] flex flex-col gap-2">
-              <b className="text-[14px] leading-tight">{row.label}</b>
-              <span className="text-[10px] text-[#8A8A98]">{row.hint}</span>
-              <div className="flex flex-col gap-1 mt-auto">
-                {row.eventIds.map((eid) => {
-                  const ev = eventById(eid);
-                  if (!ev) return null;
-                  return (
-                    <Link key={eid} href={`/player?id=${eid}`} className="chip tag">
-                      {ev.matchClock} · {ACTION_SHORT[ev.action]}
-                    </Link>
-                  );
-                })}
+      {REAL_PROFILES[DIBU_ID].blocks.map((block) => {
+        const blockEvents = events.filter((e) => e.matchId === block.matchId && e.playerId === DIBU_ID);
+        return (
+          <div key={block.matchId} className="card p-4 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="st lime">Partido real analizado</span>
+                  <h2 className="text-[16px] font-bold">Emiliano “Dibu” Martínez · {block.title}</h2>
+                </div>
+                <p className="text-[11px] text-[#C9C3FF] mt-1 leading-relaxed">{block.notice}</p>
               </div>
+              <Link href={`/perfil?id=${DIBU_ID}`} className="cta">
+                Ver ficha real →
+              </Link>
             </div>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {realEvents.map((ev) => (
-            <Link key={ev.id} href={`/player?id=${ev.id}`} className="chip">
-              {ev.matchClock} · {ev.title}
-            </Link>
-          ))}
-        </div>
-      </div>
+            <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-5">
+              {block.counts.map((row) => (
+                <div key={row.key} className="border border-[#24242E] rounded-[10px] p-3 bg-[#121218] flex flex-col gap-2">
+                  <b className="text-[14px] leading-tight">{row.label}</b>
+                  <span className="text-[10px] text-[#8A8A98]">{row.hint}</span>
+                  <div className="flex flex-col gap-1 mt-auto">
+                    {row.eventIds.map((eid) => {
+                      const ev = eventById(eid);
+                      if (!ev) return null;
+                      return (
+                        <Link key={eid} href={`/player?id=${eid}`} className="chip tag">
+                          {ev.matchClock} · {ACTION_SHORT[ev.action]}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {blockEvents.map((ev) => (
+                <Link key={ev.id} href={`/player?id=${ev.id}`} className="chip">
+                  {ev.matchClock} · {ev.title}
+                </Link>
+              ))}
+            </div>
+          </div>
+        );
+      })}
 
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-[16px] font-bold">Comparador de muestra · Arquero #1 vs Arquero #12</h2>
-          <p className="text-[11px] text-[#8A8A98] mt-1">Jugadores genéricos y métricas ilustrativas. No son estadísticas reales ni se mezclan con el partido de Dibu.</p>
+          <p className="text-[11px] text-[#8A8A98] mt-1">Jugadores genéricos y métricas ilustrativas. No son estadísticas reales ni se mezclan con los partidos reales de Dibu.</p>
         </div>
         <span className="st lav">Datos de muestra</span>
       </div>

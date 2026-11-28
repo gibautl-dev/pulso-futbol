@@ -1,5 +1,5 @@
 import raw from "@/data/fixture.json";
-import { realEvents, realMatch, realPlayer } from "@/data/real-brentford-chelsea";
+import { REAL_BLOCKS, REAL_PLAYERS } from "@/data/real-matches";
 import type {
   EnvironmentSignal,
   EventClip,
@@ -12,9 +12,9 @@ import type {
 
 export const fixture = raw as Fixture;
 
-export const players: Player[] = [...fixture.players, realPlayer];
-export const matches: Match[] = [...fixture.matches, realMatch];
-export const events: EventClip[] = [...realEvents, ...fixture.events];
+export const players: Player[] = [...fixture.players, ...REAL_PLAYERS];
+export const matches: Match[] = [...fixture.matches, ...REAL_BLOCKS.map((b) => b.match)];
+export const events: EventClip[] = [...REAL_BLOCKS.flatMap((b) => b.events), ...fixture.events];
 export const metrics: Metric[] = fixture.metrics;
 export const environment: EnvironmentSignal[] = fixture.environment;
 export const workload: WorkloadPoint[] = fixture.workload;

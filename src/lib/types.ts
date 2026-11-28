@@ -1,4 +1,4 @@
-export type PlayerRole = "arquero" | "defensor" | "volante" | "delantero";
+export type PlayerRole = "arquero" | "defensor" | "volante" | "delantero" | "equipo";
 export type Category = "arqueros" | "pelota_parada";
 export type Period = "1T" | "2T";
 export type Availability = "disponible" | "duda" | "no_disponible";
@@ -15,6 +15,7 @@ export type ActionKey =
   | "corner_favor_corto"
   | "corner_favor_primer_palo"
   | "corner_favor_segundo_palo"
+  | "corner_favor_centro"
   | "corner_contra_cerrado"
   | "corner_contra_abierto"
   | "corner_contra_corto"

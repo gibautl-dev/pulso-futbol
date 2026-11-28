@@ -29,6 +29,7 @@ export const FILTER_GROUPS: FilterGroup[] = [
           "corner_favor_corto",
           "corner_favor_primer_palo",
           "corner_favor_segundo_palo",
+          "corner_favor_centro",
         ],
       },
       {
@@ -64,6 +65,7 @@ export const ACTION_LABEL: Record<ActionKey, string> = {
   corner_favor_corto: "Córner a favor · corto",
   corner_favor_primer_palo: "Córner a favor · primer palo",
   corner_favor_segundo_palo: "Córner a favor · segundo palo",
+  corner_favor_centro: "Córner a favor · centro al área",
   corner_contra_cerrado: "Córner en contra · cerrado",
   corner_contra_abierto: "Córner en contra · abierto",
   corner_contra_corto: "Córner en contra · corto",
@@ -87,6 +89,7 @@ export const ACTION_SHORT: Record<ActionKey, string> = {
   corner_favor_corto: "Córner a favor",
   corner_favor_primer_palo: "Córner a favor",
   corner_favor_segundo_palo: "Córner a favor",
+  corner_favor_centro: "Córner a favor",
   corner_contra_cerrado: "Córner en contra",
   corner_contra_abierto: "Córner en contra",
   corner_contra_corto: "Córner en contra",

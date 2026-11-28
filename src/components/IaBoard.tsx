@@ -14,6 +14,8 @@ const REAL_SUGGESTIONS = [
   "Mostrame las atajadas de Dibu contra Brentford",
   "Córners en contra contra Brentford y el gol del 1-0",
   "Qué pasó en el mano a mano del minuto 82",
+  "Tiros libres de Messi contra Benín",
+  "Córners a favor contra Benín y el gol del 1-0",
 ];
 
 const SAMPLE_SUGGESTIONS = [
@@ -154,7 +156,7 @@ export function IaBoard() {
             <b className="text-[13px]">{result.clips.length} clips etiquetados encontrados</b>
             <span className="text-[10.5px] text-[#8A8A98]">
               {result.source === "openai" ? "Redacción con modelo · " : "Motor sobre eventos · "}
-              {result.clips.some((c) => c.source === "real") ? "incluye clips reales de Brentford vs Chelsea" : "video etiquetado de muestra"}
+              {result.clips.some((c) => c.source === "real") ? "incluye clips de partidos reales analizados" : "video etiquetado de muestra"}
             </span>
           </div>
 
@@ -327,7 +329,7 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
 
       <p className="text-[11px] text-[#8A8A98] leading-relaxed">
         Leyenda de control humano: este informe es un borrador armado con eventos ya etiquetados y datos de muestra del rival.
-        No reemplaza la lectura del cuerpo técnico ni mezcla cifras del partido real de Dibu Martínez con la muestra.
+        No reemplaza la lectura del cuerpo técnico ni mezcla cifras de los partidos reales con la muestra.
       </p>
     </div>
   );

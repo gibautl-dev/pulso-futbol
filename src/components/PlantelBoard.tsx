@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { FIFA_WINDOW, SAMPLE_LABEL, SQUAD_STATUS } from "@/data/sample-extra";
 import { events, players, workload } from "@/lib/fixture";
+import { REAL_PROFILES } from "@/data/real-matches";
 import type { PlayerRole } from "@/lib/types";
 
 const ROLES: { id: PlayerRole | "all"; label: string }[] = [
@@ -42,18 +43,20 @@ export function PlantelBoard() {
 
       {real.map((p) => (
         <div key={p.id} className="card p-4 flex items-center gap-4 flex-wrap border-[rgba(200,255,62,.45)]">
-          <div className="w-11 h-11 rounded-[12px] grid place-items-center font-extrabold text-[#0E0E12] bg-[#C8FF3E]">{p.shirtNumber}</div>
+          <div className="w-11 h-11 rounded-[12px] grid place-items-center font-extrabold text-[#0E0E12] bg-[#C8FF3E]">{p.role === "equipo" ? "AR" : p.shirtNumber}</div>
           <div className="flex-1 min-w-[220px]">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="st lime">Partido real analizado</span>
-              <b>Emiliano “Dibu” Martínez</b>
+              <b>{REAL_PROFILES[p.id]?.headline ?? p.displayName}</b>
             </div>
-            <p className="text-[11px] text-[#8A8A98] mt-1">Brentford 3-0 Chelsea · 18 sep 2026 · {events.filter((e) => e.playerId === p.id).length} clips verificados · sin carga ni agenda reales en Fase 1</p>
+            <p className="text-[11px] text-[#8A8A98] mt-1">
+              {(REAL_PROFILES[p.id]?.blocks ?? []).map((b) => b.title.split(" · ")[0]).join(" + ")} · {events.filter((e) => e.playerId === p.id).length} clips verificados · sin carga ni agenda reales en Fase 1
+            </p>
           </div>
           <div className="flex gap-1.5 flex-wrap">
             <Link href={`/perfil?id=${p.id}`} className="chip tag">Ficha</Link>
             <Link href={`/clips?players=${p.id}`} className="chip tag">Clips</Link>
-            <Link href="/comparador" className="chip tag">Comparador</Link>
+            {p.role === "arquero" ? <Link href="/comparador" className="chip tag">Comparador</Link> : null}
           </div>
         </div>
       ))}
