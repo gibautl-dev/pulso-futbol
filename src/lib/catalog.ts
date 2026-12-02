@@ -48,6 +48,7 @@ export const FILTER_GROUPS: FilterGroup[] = [
         label: "Tiros libres",
         actions: ["tiro_libre_lateral", "tiro_libre_frontal"],
       },
+      { id: "penales_favor", label: "Penales", actions: ["penal"] },
       { id: "marcas", label: "Marcas / zonas", actions: ["marca_zona"] },
     ],
   },

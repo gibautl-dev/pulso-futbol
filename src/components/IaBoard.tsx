@@ -15,6 +15,7 @@ const REAL_SUGGESTIONS = [
   "Córners en contra contra Brentford y el gol del 1-0",
   "Qué pasó en el mano a mano del minuto 82",
   "Tiros libres de Messi contra Benín",
+  "Penal de Messi y el gol del 3-0 contra Benín",
   "Córners a favor contra Benín y el gol del 1-0",
 ];
 

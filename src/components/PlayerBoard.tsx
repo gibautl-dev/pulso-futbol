@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ACTION_LABEL, ACTION_SHORT } from "@/lib/catalog";
 import {
   DROP_ZONES,
@@ -30,6 +30,7 @@ const MATCH_TIMELINE_END = 96 * 60;
 
 export function PlayerBoard() {
   const params = useSearchParams();
+  const router = useRouter();
   const initial = eventById(params.get("id") ?? "") ?? defaultEvent();
   const [currentId, setCurrentId] = useState(initial.id);
   const current = eventById(currentId) ?? initial;
@@ -47,9 +48,15 @@ export function PlayerBoard() {
   const mediaDuration = real ? current.clipDurationSeconds : match.durationSeconds;
 
   useEffect(() => {
-    const ev = eventById(params.get("id") ?? "");
+    const requested = params.get("id") ?? "";
+    const ev = eventById(requested);
     if (ev) setCurrentId(ev.id);
-  }, [params]);
+    if (ev && requested && requested !== ev.id) {
+      const sp = new URLSearchParams(params.toString());
+      sp.set("id", ev.id);
+      router.replace(`/player?${sp.toString()}`, { scroll: false });
+    }
+  }, [params, router]);
 
   useEffect(() => {
     const ev = eventById(currentId) ?? current;

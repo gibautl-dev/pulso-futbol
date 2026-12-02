@@ -13,6 +13,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  async redirects() {
+    return [
+      {
+        source: "/clips/real/arg-benin/07_h2_tiro_libre_gol_3_0_70.mp4",
+        destination: "/clips/real/arg-benin/07_h2_penal_gol_3_0_70.mp4",
+        permanent: true,
+      },
+      {
+        source: "/clips/real/arg-benin/08_h2_tiro_libre_gol_3_0_repeticion.mp4",
+        destination: "/clips/real/arg-benin/08_h2_penal_gol_3_0_repeticion.mp4",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

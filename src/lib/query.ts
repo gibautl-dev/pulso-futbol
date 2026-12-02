@@ -41,7 +41,7 @@ function detectPlayers(q: string): string[] {
   if (/(dibu|emiliano|martinez)/.test(q) || /(brentford|chelsea)/.test(q)) {
     ids.add("gk-dibu");
   }
-  if (/(messi|pelota parada a favor)/.test(q) || (/(benin)/.test(q) && /(corner|tiro libre|tiros libres|pelota parada|messi|gol)/.test(q) && !/(dibu|emiliano|martinez)/.test(q))) {
+  if (/(messi|pelota parada a favor)/.test(q) || (/(benin)/.test(q) && /(corner|tiro libre|tiros libres|pelota parada|messi|gol|penal|penales)/.test(q) && !/(dibu|emiliano|martinez)/.test(q))) {
     ids.add("team-arg-pelota-parada");
   }
   if (/(arquero\s*#?\s*1\b|#\s*1\b|arquero 1)/.test(q) && !/12/.test(q.match(/arquero\s*#?\s*1\d?/)?.[0] ?? "")) {

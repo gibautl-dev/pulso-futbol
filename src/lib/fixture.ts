@@ -27,8 +27,15 @@ export function matchById(id: string): Match | undefined {
   return matches.find((m) => m.id === id);
 }
 
+// Ids anteriores de clips recategorizados; /player?id=... sigue resolviendo al evento actual.
+export const EVENT_ID_ALIASES: Record<string, string> = {
+  "ab-07-h2-tiro-libre-gol-3-0-70": "ab-07-h2-penal-gol-3-0-70",
+  "ab-08-h2-tiro-libre-gol-3-0-repeticion": "ab-08-h2-penal-gol-3-0-repeticion",
+};
+
 export function eventById(id: string): EventClip | undefined {
-  return events.find((e) => e.id === id);
+  const resolved = EVENT_ID_ALIASES[id] ?? id;
+  return events.find((e) => e.id === resolved);
 }
 
 export function eventsForMatch(matchId: string): EventClip[] {
