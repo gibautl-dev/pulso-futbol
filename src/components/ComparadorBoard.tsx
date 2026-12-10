@@ -6,6 +6,7 @@ import { REAL_PROFILES } from "@/data/real-matches";
 import { ACTION_SHORT } from "@/lib/catalog";
 import { eventById, events, metrics, playerById } from "@/lib/fixture";
 import type { ActionKey } from "@/lib/types";
+import { matchAccent } from "@/lib/matchAccent";
 
 const LEFT = "gk-1";
 const RIGHT = "gk-12";
@@ -44,12 +45,19 @@ export function ComparadorBoard() {
       {REAL_PROFILES[DIBU_ID].blocks.map((block) => {
         const blockEvents = events.filter((e) => e.matchId === block.matchId && e.playerId === DIBU_ID);
         return (
-          <div key={block.matchId} className="card p-4 flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="st lime">Partido real analizado</span>
-                  <h2 className="text-[16px] font-bold">Emiliano “Dibu” Martínez · {block.title}</h2>
+          <div key={block.matchId} data-match={matchAccent(block.matchId)} className="card match-card overflow-hidden p-4 flex flex-col gap-3">
+            <div className="match-head -mx-4 -mt-4 py-3.5 pr-4 flex items-start justify-between gap-3 flex-wrap">
+              <div className="pl-4">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <span className="match-tag">Partido real analizado</span>
+                  <h2 className="match-name">{block.title.split(" · ")[0]}</h2>
+                  {block.title.split(" · ")[1] && /\d{4}/.test(block.title.split(" · ")[1]) ? (
+                    <span className="match-date">{block.title.split(" · ")[1]}</span>
+                  ) : null}
+                  <span className="text-[11.5px] font-semibold text-[#C4C4CF]">
+                    Emiliano “Dibu” Martínez
+                    {block.title.split(" · ").slice(2).length ? ` · ${block.title.split(" · ").slice(2).join(" · ")}` : ""}
+                  </span>
                 </div>
                 <p className="text-[11px] text-[#C9C3FF] mt-1 leading-relaxed">{block.notice}</p>
               </div>
@@ -67,7 +75,7 @@ export function ComparadorBoard() {
                       const ev = eventById(eid);
                       if (!ev) return null;
                       return (
-                        <Link key={eid} href={`/player?id=${eid}`} className="chip tag">
+                        <Link key={eid} href={`/player?id=${eid}`} className="chip tag match-chip">
                           {ev.matchClock} · {ACTION_SHORT[ev.action]}
                         </Link>
                       );
@@ -78,7 +86,7 @@ export function ComparadorBoard() {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {blockEvents.map((ev) => (
-                <Link key={ev.id} href={`/player?id=${ev.id}`} className="chip">
+                <Link key={ev.id} href={`/player?id=${ev.id}`} className="chip match-chip">
                   {ev.matchClock} · {ev.title}
                 </Link>
               ))}

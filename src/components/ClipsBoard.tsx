@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ACTION_LABEL, ACTION_SHORT, FILTER_GROUPS } from "@/lib/catalog";
 import { DIBU_ID } from "@/data/real-brentford-chelsea";
 import { REAL_BLOCKS } from "@/data/real-matches";
+import { matchAccent, splitMatchLabel } from "@/lib/matchAccent";
 import {
   GOAL_CELLS,
   SAMPLE_LABEL,
@@ -190,9 +191,11 @@ export function ClipsBoard() {
           {REAL_BLOCKS.map((b) => (
             <button
               key={b.match.id}
-              className={`chip tag${matchFilter === b.match.id ? " on" : ""}`}
+              className={`chip tag match-chip${matchFilter === b.match.id ? " on" : ""}`}
+              data-match={matchAccent(b.match.id)}
               onClick={() => setParams({ match: matchFilter === b.match.id ? null : b.match.id, category: null, actions: null })}
             >
+              <span className="match-dot" />
               Partido real · {b.short}
             </button>
           ))}
@@ -240,19 +243,23 @@ export function ClipsBoard() {
         });
         return (
           <>
-            {REAL_BLOCKS.map((block) => {
+            {REAL_BLOCKS.map((block, blockIdx) => {
               const blockClips = realClips.filter((e) => e.matchId === block.match.id);
               if (!blockClips.length) return null;
               return (
-                <div key={block.match.id} className="card overflow-hidden">
-                  <div className="px-3.5 py-3 border-b border-[#24242E] flex items-start justify-between gap-3 flex-wrap">
+                <div className="flex flex-col" key={block.match.id}>
+                {blockIdx > 0 ? <div className="match-gap" /> : null}
+                <div data-match={matchAccent(block.match.id)} className="card match-card overflow-hidden">
+                  <div className="match-head py-3.5 pr-3.5 flex items-start justify-between gap-3 flex-wrap">
                     <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="st lime">Partido real analizado</span>
-                        <h2 className="text-[14px] font-bold">{block.heading}</h2>
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="match-tag">Partido real analizado</span>
+                        <h2 className="match-name">{splitMatchLabel(block.heading).name}</h2>
+                        {splitMatchLabel(block.heading).date ? <span className="match-date">{splitMatchLabel(block.heading).date}</span> : null}
                       </div>
-                      <p className="text-[10.5px] text-[#8A8A98] mt-1">{block.subheading} · {block.notice}</p>
+                      <p className="text-[10.5px] text-[#A9A9B6] mt-1.5">{block.subheading} · {block.notice}</p>
                     </div>
+                    <span className="match-tag">{blockClips.length} clips</span>
                   </div>
                   <div className="flex text-[9.5px] tracking-[1px] text-[#6E6E7C] font-bold px-3.5 py-2.5 border-b border-[#24242E]">
                     <span className="w-[92px] mr-[13px]">CLIP</span>
@@ -263,6 +270,7 @@ export function ClipsBoard() {
                   {blockClips.map((clip, i) => (
                     <ClipRow key={clip.id} clip={clip} active={i === 0} />
                   ))}
+                </div>
                 </div>
               );
             })}

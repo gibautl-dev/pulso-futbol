@@ -9,6 +9,7 @@ import { matchById, playerById } from "@/lib/fixture";
 import { buildPrematchReport, isPrematchQuery, type PrematchReport } from "@/lib/prematch";
 import type { AskResult } from "@/lib/types";
 import { PitchThumb } from "./PitchThumb";
+import { matchAccent } from "@/lib/matchAccent";
 
 const REAL_SUGGESTIONS = [
   "Mostrame las atajadas de Dibu contra Brentford",
@@ -169,7 +170,8 @@ export function IaBoard() {
               <Link
                 key={clip.id}
                 href={`/player?id=${clip.id}`}
-                className={`bg-[#16161D] border rounded-[10px] overflow-hidden ${i === 0 ? "border-[#C8FF3E]" : "border-[#24242E]"}`}
+                data-match={matchAccent(clip.matchId)}
+                className={`match-tile bg-[#16161D] border rounded-[10px] overflow-hidden ${i === 0 ? "border-[#C8FF3E]" : "border-[#24242E]"}`}
               >
                 <div className="relative h-[82px] grid place-items-center bg-[#1E4429]">
                   <PitchThumb accent={i === 0 ? "lime" : "lavender"} />
@@ -179,8 +181,9 @@ export function IaBoard() {
                 </div>
                 <div className="px-2.5 py-1.5">
                   <b className="block text-[11px]">{clip.title}</b>
-                  <em className="not-italic text-[9.5px] text-[#C9C3FF]">
-                    {ACTION_SHORT[clip.action]} · {matchById(clip.matchId)?.label}
+                  <em className="flex items-center gap-1.5 not-italic text-[9.5px] font-semibold match-time">
+                    <span className="match-dot" />
+                    <span className="truncate">{ACTION_SHORT[clip.action]} · {matchById(clip.matchId)?.label}</span>
                   </em>
                 </div>
               </Link>
@@ -221,13 +224,15 @@ export function IaBoard() {
               <Link
                 key={clip.id}
                 href={`/player?id=${clip.id}`}
-                className="flex items-center gap-3 px-3.5 py-2.5 border-b border-[#20202A] last:border-0 hover:bg-white/2"
+                data-match={matchAccent(clip.matchId)}
+                className="match-row flex items-center gap-3 px-3.5 py-2.5 border-b border-[#20202A] last:border-0 hover:bg-white/2"
               >
-                <span className="text-[12px] font-bold text-[#9E8CFF] tabular-nums w-11">{clip.matchClock}</span>
+                <span className="match-time text-[12px] font-bold tabular-nums w-11">{clip.matchClock}</span>
                 <span className="flex-1">
                   <span className="block text-[12.5px] font-semibold">{clip.title}</span>
-                  <span className="block text-[10.5px] text-[#8A8A98]">
-                    {playerById(clip.playerId)?.displayName} · {matchById(clip.matchId)?.label} · {ACTION_SHORT[clip.action]}
+                  <span className="flex items-center gap-1.5 flex-wrap text-[10.5px] text-[#8A8A98]">
+                    {playerById(clip.playerId)?.displayName} ·
+                    <span className="match-tag">{matchById(clip.matchId)?.label}</span> · {ACTION_SHORT[clip.action]}
                   </span>
                 </span>
                 <span className="text-[#C8FF3E] text-[12px] font-semibold">Ir al segundo exacto →</span>

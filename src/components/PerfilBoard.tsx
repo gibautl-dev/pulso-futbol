@@ -8,6 +8,7 @@ import { ARG_SET_PIECE_ID } from "@/data/real-arg-benin";
 import { FIFA_WINDOW, SAMPLE_LABEL, SQUAD_STATUS, UPCOMING } from "@/data/sample-extra";
 import { ACTION_SHORT } from "@/lib/catalog";
 import { environment, eventById, events, isRealPlayer, originalTimecode, playerById, players, workload } from "@/lib/fixture";
+import { matchAccent } from "@/lib/matchAccent";
 
 function SourceSwitch({ currentId, isReal }: { currentId: string; isReal: boolean }) {
   const samplePlayers = players.filter((p) => p.source !== "real");
@@ -72,10 +73,14 @@ export function PerfilBoard() {
             .sort((x, y) => x.matchClockSeconds - y.matchClockSeconds);
           const meta = realBlockForMatch(block.matchId);
           return (
-            <div key={block.matchId} className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="st lime">Partido real</span>
-                <h2 className="text-[15px] font-bold">{block.title}</h2>
+            <div key={block.matchId} data-match={matchAccent(block.matchId)} className="card match-card overflow-hidden p-4 flex flex-col gap-2.5">
+              <div className="match-head -mx-4 -mt-4 py-3 pr-4 mb-1 flex items-center gap-2.5 flex-wrap">
+                <div className="pl-4 flex items-center gap-2.5 flex-wrap">
+                  <span className="match-tag">Partido real</span>
+                  <h2 className="match-name">{block.title.split(" · ")[0]}</h2>
+                  <span className="match-date">{block.title.split(" · ")[1]}</span>
+                  <span className="text-[11.5px] font-semibold text-[#C4C4CF]">{block.title.split(" · ").slice(2).join(" · ")}</span>
+                </div>
               </div>
               <p className="text-[11px] text-[#C9C3FF] leading-relaxed">{block.notice}</p>
               <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-5">

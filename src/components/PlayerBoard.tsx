@@ -25,6 +25,7 @@ import {
   seekSeconds,
 } from "@/lib/fixture";
 import type { ActionKey, EventClip } from "@/lib/types";
+import { matchAccent, splitMatchLabel } from "@/lib/matchAccent";
 
 const MATCH_TIMELINE_END = 96 * 60;
 
@@ -94,22 +95,24 @@ export function PlayerBoard() {
 
   return (
     <>
-      <div className="flex items-end justify-between gap-3 flex-wrap">
+      <div data-match={matchAccent(current.matchId)} className="match-head match-card rounded-[12px] py-3.5 pr-4 flex items-center justify-between gap-3 flex-wrap border border-[#24242E] bg-[#121218]">
         <div>
-          <h1 className="text-[21px] font-bold tracking-tight">
-            {match.label} · {current.period === "1T" ? "1.º tiempo" : "2.º tiempo"}
-          </h1>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="match-tag">{real ? "Partido real analizado" : "Muestra"}</span>
+            <h1 className="match-name">{splitMatchLabel(match.label).name}</h1>
+            {splitMatchLabel(match.label).date ? <span className="match-date">{splitMatchLabel(match.label).date}</span> : null}
+            <span className="text-[12px] font-semibold text-[#C4C4CF]">{current.period === "1T" ? "1.º tiempo" : "2.º tiempo"}</span>
+          </div>
           <p className="text-[11.5px] text-[#8A8A98] mt-1">
             {real
               ? "Clip real recortado y verificado en imagen · salto al segundo exacto de la acción"
               : "Cámara táctica de muestra · HD · clic en una etiqueta para saltar al segundo exacto"}
           </p>
         </div>
-        {real ? <span className="st lime">Partido real analizado</span> : <span className="st lav">Datos de muestra</span>}
       </div>
 
       <div className="grid gap-3.5 lg:grid-cols-[minmax(0,1.4fr)_340px] flex-1 min-h-0">
-        <div className="card overflow-hidden flex flex-col min-h-0">
+        <div data-match={matchAccent(current.matchId)} className="card match-card overflow-hidden flex flex-col min-h-0">
           <div className="relative bg-[#162316]">
             <video
               key={src}
@@ -199,7 +202,7 @@ export function PlayerBoard() {
           </div>
         </div>
 
-        <div className="card overflow-hidden flex flex-col min-h-0">
+        <div data-match={matchAccent(current.matchId)} className="card match-card overflow-hidden flex flex-col min-h-0">
           <div className="px-3.5 py-3 border-b border-[#24242E]">
             <div className="flex items-center justify-between">
               <b className="text-[13px]">{real ? "Jugadas verificadas" : "Jugadas detectadas"}</b>
