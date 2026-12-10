@@ -13,6 +13,7 @@ export function ActiveMark({ height = 16, className }: ActiveMarkProps) {
       width={width}
       height={height}
       className={className}
+      style={{ height, width, maxWidth: "none", flex: "none", objectFit: "contain" }}
       decoding="async"
     />
   );

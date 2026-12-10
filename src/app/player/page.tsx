@@ -4,7 +4,7 @@ import { PlayerBoard } from "@/components/PlayerBoard";
 
 export default function PlayerPage() {
   return (
-    <AppShell crumb="Video etiquetado" crumbCurrent="Reproductor" path="/player" variant="rail">
+    <AppShell crumb="Video" crumbCurrent="Reproductor" path="/player" variant="rail">
       <Suspense fallback={<p className="text-sm text-[#8A8A98]">Cargando reproductor…</p>}>
         <PlayerBoard />
       </Suspense>

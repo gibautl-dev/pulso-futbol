@@ -3,7 +3,7 @@ import { PlantelBoard } from "@/components/PlantelBoard";
 
 export default function PlantelPage() {
   return (
-    <AppShell crumb="Plantel" crumbCurrent="Seguimiento" path="/plantel" variant="side">
+    <AppShell crumb="Plantel (muestra)" crumbCurrent="Seguimiento" path="/plantel" variant="side">
       <PlantelBoard />
     </AppShell>
   );

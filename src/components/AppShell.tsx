@@ -10,19 +10,19 @@ import {
 } from "./Icons";
 
 const NAV = [
-  { href: "/plantel", label: "Plantel", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
-  { href: "/clips", label: "Video etiquetado", icon: IconVideo, match: (p: string) => p === "/" || p.startsWith("/clips") || p.startsWith("/player") },
-  { href: "/perfil?id=gk-dibu", label: "Datos y carga", icon: IconDatos, match: (p: string) => p.startsWith("/perfil") },
+  { href: "/clips", label: "Video", icon: IconVideo, match: (p: string) => p === "/" || p.startsWith("/clips") || p.startsWith("/player") },
+  { href: "/perfil?id=gk-dibu", label: "Ficha de arquero", icon: IconDatos, match: (p: string) => p.startsWith("/perfil") },
   { href: "/comparador", label: "Comparador", icon: IconComparador, match: (p: string) => p.startsWith("/comparador") },
-  { href: "/rivales", label: "Rivales", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
-  { href: "/ia", label: "Asistente IA", icon: IconIA, match: (p: string) => p.startsWith("/ia") },
+  { href: "/ia", label: "Preguntale a Pulso Fútbol", icon: IconIA, match: (p: string) => p.startsWith("/ia") },
+  { href: "/plantel", label: "Plantel (muestra)", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
+  { href: "/rivales", label: "Rivales (muestra)", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
 ];
 
 export function AppShell({
   crumb,
   crumbCurrent,
   path,
-  variant = "side",
+  variant: _variant = "side",
   children,
 }: {
   crumb: string;
@@ -58,38 +58,22 @@ export function AppShell({
         </div>
       </header>
       <div className="body">
-        {variant === "side" ? (
-          <aside className="side">
-            <h6>MENÚ</h6>
-            {NAV.map((item) => {
-              const on = item.match(path);
-              return (
-                <Link key={item.label} href={item.href} className={`nav-item${on ? " on" : ""}`}>
-                  <item.icon />
-                  {item.label}
-                </Link>
-              );
-            })}
-            <div className="side-brand">
-              <ActiveMark height={22} />
-              <span>ACTIVE MARKETING</span>
-            </div>
-          </aside>
-        ) : (
-          <aside className="rail">
-            {NAV.map((item) => {
-              const on = item.match(path);
-              return (
-                <Link key={item.label} href={item.href} className={on ? "on" : ""} title={item.label}>
-                  <item.icon />
-                </Link>
-              );
-            })}
-            <div className="rail-brand" title="Active Marketing">
-              <ActiveMark height={20} />
-            </div>
-          </aside>
-        )}
+        <aside className="side">
+          <h6>MENÚ</h6>
+          {NAV.map((item) => {
+            const on = item.match(path);
+            return (
+              <Link key={item.label} href={item.href} className={`nav-item${on ? " on" : ""}`}>
+                <item.icon />
+                {item.label}
+              </Link>
+            );
+          })}
+          <div className="side-brand">
+            <ActiveMark height={22} />
+            <span>ACTIVE MARKETING</span>
+          </div>
+        </aside>
         <div className="main">{children}</div>
       </div>
       <footer className="foot">
