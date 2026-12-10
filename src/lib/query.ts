@@ -1,5 +1,5 @@
 import { ACTION_LABEL, ACTION_SHORT, actionsForGroup } from "./catalog";
-import { events, matchById, playerById } from "./fixture";
+import { events, isRealEvent, matchById, playerById } from "./fixture";
 import type { ActionKey, AskResult, EventClip } from "./types";
 
 function fold(s: string): string {
@@ -17,6 +17,7 @@ const ACTION_TERMS: { action: ActionKey; terms: string[] }[] = [
   { action: "atajada_mano_cambiada", terms: ["mano cambiada", "mano menos habil"] },
   { action: "atajada_mano_a_mano", terms: ["mano a mano", "manoamano", "1 vs 1", "uno contra uno", "achique"] },
   { action: "salida_aerea", terms: ["salida aerea", "salidas aereas", "salida con punos", "centros", "centro colgado"] },
+  { action: "salida_pies", terms: ["salida a los pies", "salidas a los pies", "salida con los pies", "sale a los pies"] },
   { action: "distribucion_presion", terms: ["distribucion", "juego con los pies", "bajo presion", "pase largo", "pase corto", "pies"] },
   { action: "penal", terms: ["penal", "penales", "penalty"] },
   { action: "corner_favor_cerrado", terms: ["corner a favor cerrado", "corners a favor cerrados"] },
@@ -74,13 +75,16 @@ function lastNMatches(q: string): number | null {
 
 function detectActions(q: string): ActionKey[] {
   const found: ActionKey[] = [];
+  const feetExit = /salidas? (a|con) los pies|sale a los pies/.test(q);
   for (const row of ACTION_TERMS) {
-    if (row.terms.some((t) => q.includes(t))) found.push(row.action);
+    // "salida a los pies" es una salida, no una distribución: no dejar que "pies" la arrastre.
+    const terms = row.action === "distribucion_presion" && feetExit ? row.terms.filter((t) => t !== "pies") : row.terms;
+    if (terms.some((t) => q.includes(t))) found.push(row.action);
   }
   if (found.length === 0 && /\batajadas?\b/.test(q)) {
     found.push("atajada_primer_palo", "atajada_mano_cambiada", "atajada_mano_a_mano");
   }
-  if (found.length === 0 && /\bsalidas?\b/.test(q)) found.push("salida_aerea");
+  if (found.length === 0 && /\bsalidas?\b/.test(q)) found.push("salida_aerea", "salida_pies");
   if (found.length === 0 && /\btiros? libres?\b/.test(q)) found.push("tiro_libre_lateral", "tiro_libre_frontal");
   if (/\bpelota parada\b|\bset piece\b|\bbalón parado\b|\bbalon parado\b/.test(q)) {
     return [...new Set([...found, ...actionsForGroup("pelota_parada")])];
@@ -152,7 +156,13 @@ export function searchEvents(query: string, pool: EventClip[] = events): EventCl
   });
 
   const useful = scored.filter((s) => s.score > 0 || actions.length || playerIds.length);
-  useful.sort((a, b) => b.score - a.score || a.e.matchClockSeconds - b.e.matchClockSeconds);
+  // Primero los clips reales (partidos analizados), después la muestra; dentro de cada grupo, por relevancia.
+  useful.sort(
+    (a, b) =>
+      Number(isRealEvent(b.e)) - Number(isRealEvent(a.e)) ||
+      b.score - a.score ||
+      a.e.matchClockSeconds - b.e.matchClockSeconds,
+  );
   return useful.map((s) => s.e);
 }
 

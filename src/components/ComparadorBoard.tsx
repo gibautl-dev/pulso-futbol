@@ -29,6 +29,18 @@ export function ComparadorBoard() {
 
   return (
     <>
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-[21px] font-bold tracking-tight">Comparador de arqueros</h1>
+        <p className="text-[12px] text-[#DADAE3] leading-relaxed max-w-[900px]">
+          <span className="st lime mr-2">Real</span>
+          El arquero real analizado es <b>Dibu (Emiliano Martínez)</b>, a partir de clips etiquetados de partidos reales: cada conteo lleva al clip que lo explica.
+        </p>
+        <p className="text-[12px] text-[#8A8A98] leading-relaxed max-w-[900px]">
+          <span className="st lav mr-2">Muestra</span>
+          La comparación lado a lado más abajo (Arquero #1 vs #12) usa jugadores genéricos y métricas ilustrativas: es de muestra, no son estadísticas reales.
+        </p>
+      </div>
+
       {REAL_PROFILES[DIBU_ID].blocks.map((block) => {
         const blockEvents = events.filter((e) => e.matchId === block.matchId && e.playerId === DIBU_ID);
         return (
@@ -77,7 +89,7 @@ export function ComparadorBoard() {
 
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-[16px] font-bold">Comparador de muestra · Arquero #1 vs Arquero #12</h2>
+          <h2 className="text-[16px] font-bold">Comparación lado a lado (muestra) · Arquero #1 vs Arquero #12</h2>
           <p className="text-[11px] text-[#8A8A98] mt-1">Jugadores genéricos y métricas ilustrativas. No son estadísticas reales ni se mezclan con los partidos reales de Dibu.</p>
         </div>
         <span className="st lav">Datos de muestra</span>

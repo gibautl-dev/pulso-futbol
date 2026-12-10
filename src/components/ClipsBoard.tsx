@@ -125,6 +125,31 @@ export function ClipsBoard() {
     setParams({ category: "arqueros", actions: next ? "penal" : null, players: null });
   }
 
+  const maps = (
+      <div className="grid gap-3.5 lg:grid-cols-2">
+        <div className="card p-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <h4 className="text-[13px] font-bold">Zonas de caída · pelota parada</h4>
+            <span className="st lav">{SAMPLE_LABEL}</span>
+          </div>
+          <DropZoneMap counts={zoneCounts} active={activeZone} onSelect={selectZone} />
+          <p className="text-[10.5px] text-[#8A8A98] mt-2">Clic en una zona para filtrar las acciones de muestra. Los clips reales no tienen zona etiquetada.</p>
+        </div>
+        <div className="card p-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <h4 className="text-[13px] font-bold">Mapa de arco · penales de muestra</h4>
+            <span className="st lav">{SAMPLE_LABEL}</span>
+          </div>
+          <GoalMap counts={penaltyCounts} active={goalCell} onSelect={selectGoal} />
+          <p className="text-[10.5px] text-[#8A8A98] mt-2">
+            {goalCell
+              ? `${GOAL_CELLS.find((c) => c.id === goalCell)?.label}: ${penaltyCounts[goalCell] ?? 0} remates de muestra.`
+              : "Tres penales ilustrativos anotados a partir del detalle escrito. Clic en una zona para filtrar."}
+          </p>
+        </div>
+      </div>
+  );
+
   return (
     <>
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -154,7 +179,7 @@ export function ClipsBoard() {
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-[7px]">
           <button className={`chip${category === "all" && !players.length ? " on" : ""}`} onClick={() => { setCategory("all"); setParams({ players: null, match: null }); }}>
-            Todo el plantel
+            Todos
           </button>
           <button className={`chip${category === "arqueros" ? " on" : ""}`} onClick={() => setCategory("arqueros")}>
             Arqueros
@@ -206,29 +231,6 @@ export function ClipsBoard() {
         ))}
       </div>
 
-      <div className="grid gap-3.5 lg:grid-cols-2">
-        <div className="card p-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h4 className="text-[13px] font-bold">Zonas de caída · pelota parada</h4>
-            <span className="st lav">{SAMPLE_LABEL}</span>
-          </div>
-          <DropZoneMap counts={zoneCounts} active={activeZone} onSelect={selectZone} />
-          <p className="text-[10.5px] text-[#8A8A98] mt-2">Clic en una zona para filtrar las acciones de muestra. Los clips reales no tienen zona etiquetada.</p>
-        </div>
-        <div className="card p-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h4 className="text-[13px] font-bold">Mapa de arco · penales de muestra</h4>
-            <span className="st lav">{SAMPLE_LABEL}</span>
-          </div>
-          <GoalMap counts={penaltyCounts} active={goalCell} onSelect={selectGoal} />
-          <p className="text-[10.5px] text-[#8A8A98] mt-2">
-            {goalCell
-              ? `${GOAL_CELLS.find((c) => c.id === goalCell)?.label}: ${penaltyCounts[goalCell] ?? 0} remates de muestra.`
-              : "Tres penales ilustrativos anotados a partir del detalle escrito. Clic en una zona para filtrar."}
-          </p>
-        </div>
-      </div>
-
       {(() => {
         const realClips = filtered.filter(isRealEvent);
         const sampleClips = filtered.filter((e) => {
@@ -264,6 +266,8 @@ export function ClipsBoard() {
                 </div>
               );
             })}
+
+            {maps}
 
             {sampleClips.length > 0 ? (
               <div className="card overflow-hidden">
@@ -324,9 +328,7 @@ function ClipRow({ clip, active }: { clip: EventClip; active: boolean }) {
           {clip.tags.includes("repeticion") ? <span className="tg amb">Repetición</span> : null}
           <span className={accent === "lavender" ? "tg lav" : "tg"}>{ACTION_SHORT[clip.action]}</span>
           {clip.pressure ? <span className="tg amb">Bajo presión</span> : null}
-          {isRealEvent(clip) ? (
-            <span className="tg">Zona no etiquetada</span>
-          ) : dropZoneForAction(clip.action) ? (
+          {isRealEvent(clip) ? null : dropZoneForAction(clip.action) ? (
             <span className="tg lav">{DROP_ZONE_LABEL[dropZoneForAction(clip.action)!]}</span>
           ) : goalCellForSampleEvent(clip) ? (
             <span className="tg lav">{GOAL_CELLS.find((c) => c.id === goalCellForSampleEvent(clip))?.label}</span>

@@ -116,7 +116,7 @@ export const argBeninEvents: EventClip[] = [
     matchId: ARG_BENIN_MATCH_ID,
     playerId: DIBU_ID,
     category: "arqueros",
-    action: "atajada_mano_a_mano",
+    action: "salida_pies",
     title: "Dibu sale a los pies en el área (44:17)",
     detail:
       "Ataque de Benín por la derecha que entra al área argentina (44:10-44:13). Desde la cámara detrás del arco, en vivo (el reloj sigue corriendo), Dibu (#23, verde) sale de su arco y se tira al piso para cortar la jugada (44:16-44:17). Después aparece en primer plano con la pelota en las manos. No se confirma en imagen si hubo remate.",
@@ -125,7 +125,7 @@ export const argBeninEvents: EventClip[] = [
     matchClockSeconds: 2657,
     videoSeekSeconds: 8,
     clipDurationSeconds: 14,
-    tags: ["salida", "mano_a_mano", "dibu", "#23", "1T", "verificado", "argentina", "benin"],
+    tags: ["salida", "salida_a_los_pies", "juego_con_los_pies", "dibu", "#23", "1T", "verificado", "argentina", "benin"],
     pressure: true,
     source: "real",
     clipPath: "/clips/real/arg-benin/04_h1_dibu_salida_pies_44.mp4",

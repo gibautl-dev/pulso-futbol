@@ -8,6 +8,7 @@ export type ActionKey =
   | "atajada_mano_cambiada"
   | "atajada_mano_a_mano"
   | "salida_aerea"
+  | "salida_pies"
   | "distribucion_presion"
   | "penal"
   | "corner_favor_cerrado"

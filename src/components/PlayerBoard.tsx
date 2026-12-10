@@ -265,14 +265,7 @@ export function PlayerBoard() {
 function ZonePanel({ event, real }: { event: EventClip; real: boolean }) {
   const zone = dropZoneForAction(event.action);
   const cell = goalCellForSampleEvent(event);
-  if (real) {
-    return (
-      <div className="mt-3 rounded-[10px] border border-[#24242E] px-3 py-2.5 bg-[#121218]">
-        <span className="st">Zona no etiquetada</span>
-        <p className="text-[11px] text-[#8A8A98] mt-1.5">Los clips del partido real no llevan zona de caída ni mapa de arco inventados.</p>
-      </div>
-    );
-  }
+  if (real) return null;
   if (zone) {
     const label = DROP_ZONES.find((z) => z.id === zone)?.label;
     return (

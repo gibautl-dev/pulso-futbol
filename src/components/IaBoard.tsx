@@ -12,9 +12,11 @@ import { PitchThumb } from "./PitchThumb";
 
 const REAL_SUGGESTIONS = [
   "Mostrame las atajadas de Dibu contra Brentford",
+  "Salidas de Dibu",
   "Córners en contra contra Brentford y el gol del 1-0",
   "Qué pasó en el mano a mano del minuto 82",
   "Tiros libres de Messi contra Benín",
+  "Penales de Messi",
   "Penal de Messi y el gol del 3-0 contra Benín",
   "Córners a favor contra Benín y el gol del 1-0",
 ];
@@ -29,7 +31,8 @@ const REPORT_SUGGESTIONS = RIVALS.map((r) => `Informe pre-partido ${r.name}`);
 
 export function IaBoard() {
   const params = useSearchParams();
-  const initialQ = params.get("q") ?? REAL_SUGGESTIONS[0];
+  const DEFAULT_Q = REAL_SUGGESTIONS[0];
+  const initialQ = params.get("q") ?? DEFAULT_Q;
   const [query, setQuery] = useState(initialQ);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AskResult | null>(null);
@@ -67,8 +70,8 @@ export function IaBoard() {
   }
 
   useEffect(() => {
-    const q = params.get("q");
-    if (!q) return;
+    // Sin ?q= abre con una respuesta ya cargada (consulta real de Dibu).
+    const q = params.get("q") ?? DEFAULT_Q;
     setQuery(q);
     void ask(q);
     // Solo al montar o cuando cambia q de la URL.
@@ -88,7 +91,7 @@ export function IaBoard() {
   return (
     <>
       <div>
-        <h1 className="text-[21px] font-bold tracking-tight">Asistente IA</h1>
+        <h1 className="text-[21px] font-bold tracking-tight">Preguntale a Pulso Fútbol</h1>
         <p className="font-display text-[17px] text-[#C9C3FF] mt-2 leading-snug">
           La IA acelera el análisis; el criterio y la decisión final siguen siendo del cuerpo técnico.
         </p>
@@ -122,18 +125,18 @@ export function IaBoard() {
       </form>
 
       <div className="flex flex-wrap gap-1.5 items-center">
-        <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Informe pre-partido</span>
-        {REPORT_SUGGESTIONS.map((s) => (
+        <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Partidos reales</span>
+        {REAL_SUGGESTIONS.map((s) => (
           <button key={s} className="chip tag" onClick={() => void ask(s)}>
-            {s}
+            {s.length > 56 ? `${s.slice(0, 56)}…` : s}
           </button>
         ))}
       </div>
       <div className="flex flex-wrap gap-1.5 items-center">
-        <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Partido real</span>
-        {REAL_SUGGESTIONS.map((s) => (
+        <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Informe pre-partido (muestra)</span>
+        {REPORT_SUGGESTIONS.map((s) => (
           <button key={s} className="chip tag" onClick={() => void ask(s)}>
-            {s.length > 56 ? `${s.slice(0, 56)}…` : s}
+            {s}
           </button>
         ))}
       </div>
@@ -234,9 +237,7 @@ export function IaBoard() {
         </>
       ) : !report ? (
         <p className="text-[12.5px] text-[#8A8A98]">
-          Pedí un informe pre-partido de Rival A o Rival B, o buscá jugadas ya etiquetadas. Si hay una clave de OpenAI en el
-          servidor, redacta el borrador a partir de esos resultados; si no, el motor determinístico arma la misma lista y un
-          resumen calculado.
+          Elegí una consulta sobre los partidos reales, pedí un informe pre-partido de muestra o escribí tu propia pregunta sobre jugadas ya etiquetadas.
         </p>
       ) : null}
     </>
