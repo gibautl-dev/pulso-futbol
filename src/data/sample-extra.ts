@@ -90,6 +90,55 @@ export function samplePenaltyCounts(list: EventClip[]): Partial<Record<GoalCell,
   return counts;
 }
 
+// Penales REALES etiquetados a mano por Pulso Fútbol desde el video: id de clip -> celda del arco (vista del arquero).
+// Vacío a propósito: el penal de Messi vs Benín (ab-07, repetición ab-08) NO se etiqueta porque, en las
+// tomas disponibles, la altura es alta pero el lado (izquierda vs centro) no queda inequívoco. No adivinar.
+export const REAL_PENALTY_CELLS: Record<string, GoalCell> = {};
+
+export function realPenaltyCounts(list: EventClip[]): Partial<Record<GoalCell, number>> {
+  const counts: Partial<Record<GoalCell, number>> = {};
+  for (const ev of list) {
+    const cell = REAL_PENALTY_CELLS[ev.id];
+    if (!cell) continue;
+    counts[cell] = (counts[cell] ?? 0) + 1;
+  }
+  return counts;
+}
+
+// Tiros libres directos: zonas de destino en el arco. La barrera se dibuja a la izquierda (col 0).
+export type FkCell = "alta_barrera" | "alta_centro" | "alta_arquero" | "baja_barrera" | "baja_centro" | "baja_arquero";
+export const FK_CELLS: { id: FkCell; label: string; short: string; col: 0 | 1 | 2; row: 0 | 1 }[] = [
+  { id: "alta_barrera", label: "Sobre la barrera", short: "sobre la barrera", col: 0, row: 0 },
+  { id: "alta_centro", label: "Alta al centro", short: "alta centro", col: 1, row: 0 },
+  { id: "alta_arquero", label: "Ángulo del lado del arquero", short: "ángulo arquero", col: 2, row: 0 },
+  { id: "baja_barrera", label: "Palo de la barrera (bajo)", short: "palo barrera", col: 0, row: 1 },
+  { id: "baja_centro", label: "Baja al centro", short: "baja centro", col: 1, row: 1 },
+  { id: "baja_arquero", label: "Palo del arquero (bajo)", short: "palo arquero", col: 2, row: 1 },
+];
+
+// ILUSTRATIVO, NO REAL: zonas asignadas a los tiros libres frontales de muestra a partir de su detalle escrito.
+// Los tiros libres laterales de muestra son centros, no remates al arco, y no llevan zona.
+// Los tiros libres reales de Messi (25:50 y 94:09) NO se etiquetan: la toma abierta no muestra el destino con certeza.
+export const SAMPLE_FREEKICK_CELLS: Record<string, FkCell> = {
+  "e-3-03": "alta_barrera", // "remate raspando el muro"
+  "e-3-08": "alta_arquero", // "remate desviado"
+};
+
+export function fkCellForSampleEvent(event: EventClip): FkCell | null {
+  if (event.source === "real") return null;
+  return SAMPLE_FREEKICK_CELLS[event.id] ?? null;
+}
+
+export function sampleFreeKickCounts(list: EventClip[]): Partial<Record<FkCell, number>> {
+  const counts: Partial<Record<FkCell, number>> = {};
+  for (const ev of list) {
+    const cell = fkCellForSampleEvent(ev);
+    if (!cell) continue;
+    counts[cell] = (counts[cell] ?? 0) + 1;
+  }
+  return counts;
+}
+
 export type Rival = {
   id: string;
   name: string;

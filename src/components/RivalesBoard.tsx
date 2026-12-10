@@ -75,12 +75,13 @@ export function RivalesBoard() {
               </button>
             ))}
           </div>
-          <GoalMap counts={taker.cells} active={cell} onSelect={setCell} accent="#9E8CFF" />
+          <GoalMap counts={taker.cells} active={cell} onSelect={setCell} />
           <p className="text-[11px] text-[#C4C4CF]">
             {cell
               ? `${taker.cells[cell] ?? 0} de ${taker.attempts} penales a esa zona.`
               : `${taker.attempts} penales registrados en la muestra. Elegí una zona para ver la tendencia.`}
           </p>
+          <p className="text-[10.5px] text-[#C9C3FF]">Las zonas son una guía; el criterio final es del cuerpo técnico.</p>
           <Link href="/clips?category=arqueros&actions=penal" className="chip tag self-start">Clips de penales (muestra)</Link>
         </div>
 

@@ -13,8 +13,13 @@ import {
   actionsForDropZone,
   dropZoneCounts,
   dropZoneForAction,
+  FK_CELLS,
+  fkCellForSampleEvent,
   goalCellForSampleEvent,
+  realPenaltyCounts,
+  sampleFreeKickCounts,
   samplePenaltyCounts,
+  type FkCell,
   type DropZone,
   type GoalCell,
 } from "@/data/sample-extra";
@@ -22,7 +27,7 @@ import { events, isRealEvent, matchById, originalTimecode, playerById } from "@/
 import type { ActionKey, Category, EventClip } from "@/lib/types";
 import { IconPlay, IconSearch } from "./Icons";
 import { PitchThumb } from "./PitchThumb";
-import { DropZoneMap, GoalMap } from "./SetPieceViz";
+import { DropZoneMap, FreeKickMap, GoalMap } from "./SetPieceViz";
 
 function asList(value: string | null): string[] {
   return value ? value.split(",").filter(Boolean) : [];
@@ -43,6 +48,7 @@ export function ClipsBoard() {
   const pathname = usePathname();
   const [qDraft, setQDraft] = useState(params.get("q") ?? "");
   const [goalCell, setGoalCell] = useState<GoalCell | null>(null);
+  const [fkCell, setFkCell] = useState<FkCell | null>(null);
 
   const category = (params.get("category") as Category | "all" | null) ?? "all";
   const selected = asList(params.get("actions")) as ActionKey[];
@@ -101,6 +107,9 @@ export function ClipsBoard() {
   const sampleEvents = events.filter((e) => !isRealEvent(e));
   const zoneCounts = dropZoneCounts(sampleEvents);
   const penaltyCounts = samplePenaltyCounts(sampleEvents);
+  const realPenCounts = realPenaltyCounts(events.filter(isRealEvent));
+  const realPenaltyClips = events.filter((e) => isRealEvent(e) && e.action === "penal" && !e.tags.includes("repeticion"));
+  const fkCounts = sampleFreeKickCounts(sampleEvents);
   const activeZone: DropZone | null = (() => {
     if (!selected.length) return null;
     const zones = new Set(selected.map(dropZoneForAction).filter((z): z is DropZone => Boolean(z)));
@@ -109,6 +118,7 @@ export function ClipsBoard() {
 
   function selectZone(zone: DropZone | null) {
     setGoalCell(null);
+    setFkCell(null);
     if (!zone) {
       setParams({ actions: null });
       return;
@@ -123,11 +133,19 @@ export function ClipsBoard() {
   function selectGoal(cell: GoalCell | null) {
     const next = cell === goalCell ? null : cell;
     setGoalCell(next);
+    setFkCell(null);
     setParams({ category: "arqueros", actions: next ? "penal" : null, players: null });
   }
 
+  function selectFk(cell: FkCell | null) {
+    const next = cell === fkCell ? null : cell;
+    setFkCell(next);
+    setGoalCell(null);
+    setParams({ category: "pelota_parada", actions: next ? "tiro_libre_frontal" : null, players: null });
+  }
+
   const maps = (
-      <div className="grid gap-3.5 lg:grid-cols-2">
+      <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
         <div className="card p-4">
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
             <h4 className="text-[13px] font-bold">Zonas de caída · pelota parada</h4>
@@ -138,15 +156,44 @@ export function ClipsBoard() {
         </div>
         <div className="card p-4">
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h4 className="text-[13px] font-bold">Mapa de arco · penales de muestra</h4>
-            <span className="st lav">{SAMPLE_LABEL}</span>
+            <h4 className="text-[13px] font-bold">¿Dónde patearon los penales?</h4>
+            <span className="st lav">Muestra · ilustrativo</span>
           </div>
-          <GoalMap counts={penaltyCounts} active={goalCell} onSelect={selectGoal} />
+          <GoalMap counts={penaltyCounts} active={goalCell} onSelect={selectGoal} realCounts={realPenCounts} />
           <p className="text-[10.5px] text-[#8A8A98] mt-2">
             {goalCell
               ? `${GOAL_CELLS.find((c) => c.id === goalCell)?.label}: ${penaltyCounts[goalCell] ?? 0} remates de muestra.`
-              : "Tres penales ilustrativos anotados a partir del detalle escrito. Clic en una zona para filtrar."}
+              : "Tres penales de muestra anotados a partir del detalle escrito (lavanda). Clic en una zona para filtrar."}
           </p>
+          <div data-match="arg" className="mt-2 rounded-[9px] border border-[var(--ma-line)] bg-[var(--ma-soft)] px-2.5 py-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="match-tag">Real · Argentina–Benín</span>
+              <span className="text-[11px] font-semibold text-[#EDEDF2]">Penal de Messi (70:21)</span>
+            </div>
+            <p className="text-[10.5px] text-[#C4C4CF] mt-1 leading-snug">
+              {Object.keys(realPenCounts).length
+                ? "Zona etiquetada a mano por Pulso Fútbol desde el video."
+                : "Sin zona etiquetada: en las tomas disponibles no queda inequívoco hacia qué lado fue la pelota, y no se adivina."}{" "}
+              {realPenaltyClips[0] ? (
+                <Link href={`/player?id=${realPenaltyClips[0].id}`} className="underline text-[var(--ma)]">
+                  Ver el clip →
+                </Link>
+              ) : null}
+            </p>
+          </div>
+        </div>
+        <div className="card p-4">
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+            <h4 className="text-[13px] font-bold">¿Adónde van los tiros libres?</h4>
+            <span className="st lav">Muestra · ilustrativo</span>
+          </div>
+          <FreeKickMap counts={fkCounts} active={fkCell} onSelect={selectFk} />
+          <p className="text-[10.5px] text-[#8A8A98] mt-2">
+            {fkCell
+              ? `${FK_CELLS.find((c) => c.id === fkCell)?.label}: ${fkCounts[fkCell] ?? 0} tiro(s) libre(s) de muestra.`
+              : "Dos tiros libres frontales de muestra (ilustrativo, no real). Los tiros libres reales de Messi no tienen zona etiquetada: la toma abierta no muestra el destino."}
+          </p>
+          <p className="text-[10.5px] text-[#C9C3FF] mt-1">Las zonas son una guía; el criterio final es del cuerpo técnico.</p>
         </div>
       </div>
   );
@@ -239,6 +286,7 @@ export function ClipsBoard() {
         const sampleClips = filtered.filter((e) => {
           if (isRealEvent(e)) return false;
           if (goalCell && goalCellForSampleEvent(e) !== goalCell) return false;
+          if (fkCell && fkCellForSampleEvent(e) !== fkCell) return false;
           return true;
         });
         return (
@@ -338,6 +386,8 @@ function ClipRow({ clip, active }: { clip: EventClip; active: boolean }) {
           {clip.pressure ? <span className="tg amb">Bajo presión</span> : null}
           {isRealEvent(clip) ? null : dropZoneForAction(clip.action) ? (
             <span className="tg lav">{DROP_ZONE_LABEL[dropZoneForAction(clip.action)!]}</span>
+          ) : fkCellForSampleEvent(clip) ? (
+            <span className="tg lav">{FK_CELLS.find((c) => c.id === fkCellForSampleEvent(clip))?.label}</span>
           ) : goalCellForSampleEvent(clip) ? (
             <span className="tg lav">{GOAL_CELLS.find((c) => c.id === goalCellForSampleEvent(clip))?.label}</span>
           ) : null}
