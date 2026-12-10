@@ -271,6 +271,20 @@ function ZonePanel({ event, real }: { event: EventClip; real: boolean }) {
   const zone = dropZoneForAction(event.action);
   const cell = goalCellForSampleEvent(event);
   if (real) return null;
+  const fk = fkCellForSampleEvent(event);
+  if (fk) {
+    const label = FK_CELLS.find((c) => c.id === fk)?.label;
+    return (
+      <div className="mt-3 rounded-[10px] border border-[#24242E] px-3 py-2.5 bg-[#121218]">
+        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+          <b className="text-[12px]">Zona del tiro libre · {label}</b>
+          <span className="st lav">Muestra · ilustrativo, no real</span>
+        </div>
+        <FreeKickMap counts={{ [fk]: 1 }} active={fk} />
+        <p className="text-[10.5px] text-[#C9C3FF] mt-1.5">Las zonas son una guía; el criterio final es del cuerpo técnico.</p>
+      </div>
+    );
+  }
   if (zone) {
     const label = DROP_ZONES.find((z) => z.id === zone)?.label;
     return (
@@ -292,20 +306,6 @@ function ZonePanel({ event, real }: { event: EventClip; real: boolean }) {
           <span className="st lav">{SAMPLE_LABEL}</span>
         </div>
         <GoalMap counts={{ [cell]: 1 }} active={cell} />
-      </div>
-    );
-  }
-  const fk = fkCellForSampleEvent(event);
-  if (fk) {
-    const label = FK_CELLS.find((c) => c.id === fk)?.label;
-    return (
-      <div className="mt-3 rounded-[10px] border border-[#24242E] px-3 py-2.5 bg-[#121218]">
-        <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-          <b className="text-[12px]">Zona del tiro libre · {label}</b>
-          <span className="st lav">Muestra · ilustrativo, no real</span>
-        </div>
-        <FreeKickMap counts={{ [fk]: 1 }} active={fk} />
-        <p className="text-[10.5px] text-[#C9C3FF] mt-1.5">Las zonas son una guía; el criterio final es del cuerpo técnico.</p>
       </div>
     );
   }
