@@ -3,6 +3,7 @@ import { ActiveMark } from "./ActiveMark";
 import {
   IconComparador,
   IconDatos,
+  IconEntrenamiento,
   IconIA,
   IconPlantel,
   IconRivales,
@@ -16,6 +17,8 @@ const NAV = [
   { href: "/ia", label: "Preguntale a Pulso Fútbol", icon: IconIA, match: (p: string) => p.startsWith("/ia") },
   { href: "/plantel", label: "Plantel (muestra)", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
   { href: "/rivales", label: "Rivales (muestra)", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
+  { href: "/entrenamiento", label: "Entrenamiento", icon: IconEntrenamiento, match: (p: string) => p === "/entrenamiento" },
+  { href: "/entrenamiento/revision", label: "Revisión de acciones", icon: IconEntrenamiento, match: (p: string) => p.startsWith("/entrenamiento/revision"), sub: true },
 ];
 
 export function AppShell({
@@ -23,12 +26,14 @@ export function AppShell({
   crumbCurrent,
   path,
   variant: _variant = "side",
+  pill = "Prototipo · 2 partidos reales + muestra",
   children,
 }: {
   crumb: string;
   crumbCurrent: string;
   path: string;
   variant?: "side" | "rail";
+  pill?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -52,7 +57,7 @@ export function AppShell({
         <div className="crumb">
           / {crumb} / <b>{crumbCurrent}</b>
         </div>
-        <div className="pill-proto">Prototipo · 2 partidos reales + muestra</div>
+        <div className="pill-proto">{pill}</div>
         <div className="av" title="Cuerpo técnico">
           CT
         </div>
@@ -63,7 +68,7 @@ export function AppShell({
           {NAV.map((item) => {
             const on = item.match(path);
             return (
-              <Link key={item.label} href={item.href} className={`nav-item${on ? " on" : ""}`}>
+              <Link key={item.label} href={item.href} className={`nav-item${on ? " on" : ""}${"sub" in item && item.sub ? " nav-sub" : ""}`}>
                 <item.icon />
                 {item.label}
               </Link>

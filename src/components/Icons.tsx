@@ -59,3 +59,13 @@ export function IconPlay() {
     </svg>
   );
 }
+
+export function IconEntrenamiento() {
+  return (
+    <svg viewBox="0 0 24 24">
+      <path d="M3 18V8h18v10" />
+      <path d="M3 8l2-3h14l2 3" />
+      <path d="M7 18v-6h10v6" />
+    </svg>
+  );
+}

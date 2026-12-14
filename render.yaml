@@ -14,3 +14,9 @@ services:
         sync: false
       - key: LLM_MODEL
         value: gpt-4o-mini
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        value: https://gwyigbthsegsclrgpoqg.supabase.co
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
