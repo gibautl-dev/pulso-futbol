@@ -11,12 +11,13 @@ import {
 } from "./Icons";
 
 const NAV = [
-  { href: "/clips", label: "Video", icon: IconVideo, match: (p: string) => p === "/" || p.startsWith("/clips") || p.startsWith("/player") },
-  { href: "/perfil?id=gk-dibu", label: "Ficha de arquero", icon: IconDatos, match: (p: string) => p.startsWith("/perfil") },
+  { href: "/clips", label: "Video · análisis", icon: IconVideo, match: (p: string) => p === "/" || p.startsWith("/clips") || p.startsWith("/player") },
+  { href: "/perfil?id=gk-dibu", label: "Perfil del arquero", icon: IconDatos, match: (p: string) => p.startsWith("/perfil") },
+  { href: "/informe", label: "Comportamiento técnico", icon: IconDatos, match: (p: string) => p.startsWith("/informe") },
   { href: "/comparador", label: "Comparador", icon: IconComparador, match: (p: string) => p.startsWith("/comparador") },
   { href: "/ia", label: "Preguntale a Pulso Fútbol", icon: IconIA, match: (p: string) => p.startsWith("/ia") },
-  { href: "/plantel", label: "Plantel (muestra)", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
-  { href: "/rivales", label: "Rivales (muestra)", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
+  { href: "/plantel", label: "Plantel y citación (muestra)", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
+  { href: "/rivales", label: "Análisis del rival (muestra)", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
   { href: "/entrenamiento", label: "Entrenamiento", icon: IconEntrenamiento, match: (p: string) => p === "/entrenamiento" },
   { href: "/entrenamiento/revision", label: "Revisión de acciones", icon: IconEntrenamiento, match: (p: string) => p.startsWith("/entrenamiento/revision"), sub: true },
   { href: "/entrenamiento/arqueros", label: "Videoteca por arquero", icon: IconEntrenamiento, match: (p: string) => p.startsWith("/entrenamiento/arqueros"), sub: true },

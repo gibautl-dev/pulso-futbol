@@ -12,20 +12,20 @@ import { PitchThumb } from "./PitchThumb";
 import { matchAccent } from "@/lib/matchAccent";
 
 const REAL_SUGGESTIONS = [
-  "Mostrame las atajadas de Dibu contra Brentford",
-  "Salidas de Dibu",
-  "Córners en contra contra Brentford y el gol del 1-0",
-  "Qué pasó en el mano a mano del minuto 82",
-  "Tiros libres de Messi contra Benín",
+  "Remates y duelos de Dibu contra Brentford",
+  "Salidas del arco y centros de Dibu",
+  "ABP defensivo contra Brentford y el gol del 1-0",
+  "Qué pasó en el duelo 1 vs 1 del minuto 82",
+  "Faltas de Messi contra Benín",
   "Penales de Messi",
   "Penal de Messi y el gol del 3-0 contra Benín",
-  "Córners a favor contra Benín y el gol del 1-0",
+  "ABP ofensivo contra Benín y el gol del 1-0",
 ];
 
 const SAMPLE_SUGGESTIONS = [
-  "Mostrame todas las salidas aéreas del Arquero #1 bajo presión en los últimos 4 partidos",
-  "Córners en contra al primer palo",
-  "Penales atajados del Arquero #12",
+  "Centros aéreos del Arquero #1 con presión en los últimos 4 partidos",
+  "ABP defensivo: córners al primer palo",
+  "Juego con los pies del Arquero #12 con presión",
 ];
 
 const REPORT_SUGGESTIONS = RIVALS.map((r) => `Informe pre-partido ${r.name}`);
@@ -114,7 +114,7 @@ export function IaBoard() {
               onChange={(e) => setQuery(e.target.value)}
               rows={2}
               className="flex-1 bg-transparent outline-none resize-none text-[14px] leading-snug text-[#F4F4F8]"
-              placeholder="Escribí una consulta o pedí un informe pre-partido…"
+              placeholder="Preguntá con tu vocabulario (duelos, centros, ABP defensivo…) o pedí el pre-partido rival…"
             />
             <button type="submit" className="w-[34px] h-[34px] rounded-[10px] bg-[#C8FF3E] grid place-items-center flex-none" aria-label="Consultar" disabled={loading}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E0E12" strokeWidth="2.6">
@@ -254,7 +254,7 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
     <div className="flex flex-col gap-3.5">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h2 className="text-[18px] font-bold tracking-tight">Informe pre-partido · {report.rival.name}</h2>
+          <h2 className="text-[18px] font-bold tracking-tight">Pre-partido rival · {report.rival.name}</h2>
           <p className="text-[11px] text-[#8A8A98] mt-1">{report.rival.nextMatch}</p>
         </div>
         <div className="flex gap-1.5 flex-wrap items-center">
@@ -264,7 +264,7 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
       </div>
 
       <div className="card p-4">
-        <h3 className="text-[13px] font-bold mb-2">Resumen de Arqueros</h3>
+        <h3 className="text-[13px] font-bold mb-2">Arqueros (para el E.A.)</h3>
         <ul className="flex flex-col gap-1.5">
           {report.keepers.map((k) => (
             <li key={k.name} className="text-[12.5px] leading-relaxed">
@@ -277,7 +277,7 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
 
       <div className="grid gap-3.5 md:grid-cols-2">
         <div className="card p-4">
-          <h3 className="text-[13px] font-bold mb-2">Pelota Parada Ofensiva</h3>
+          <h3 className="text-[13px] font-bold mb-2">ABP ofensivo</h3>
           {report.offensive.map((row) => (
             <div key={row.label} className="flex justify-between items-center py-1.5 border-b border-[#22222C] last:border-0 text-[12px]">
               <span className="text-[#C4C4CF]">{row.label}</span>
@@ -286,7 +286,7 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
           ))}
         </div>
         <div className="card p-4">
-          <h3 className="text-[13px] font-bold mb-2">Pelota Parada Defensiva</h3>
+          <h3 className="text-[13px] font-bold mb-2">ABP defensivo</h3>
           {report.defensive.map((row) => (
             <div key={row.label} className="flex justify-between items-center py-1.5 border-b border-[#22222C] last:border-0 text-[12px]">
               <span className="text-[#C4C4CF]">{row.label}</span>
@@ -298,7 +298,7 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
 
       <div className="card p-4 border-l-[3px] border-l-[#FFC46B]">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h3 className="text-[13px] font-bold">Alertas del Rival · {report.rival.name}</h3>
+          <h3 className="text-[13px] font-bold">Análisis del rival · alertas · {report.rival.name}</h3>
           <span className="st amb">Control humano · revisar antes de la charla</span>
         </div>
         <ul className="mt-2 flex flex-col gap-1.5">
@@ -313,7 +313,7 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
 
       <div className="card overflow-hidden">
         <div className="px-3.5 py-2.5 border-b border-[#24242E] flex items-center justify-between flex-wrap gap-2">
-          <h3 className="text-[13px] font-bold">Lista de Clips Clave</h3>
+          <h3 className="text-[13px] font-bold">Clips clave</h3>
           <span className="st lav">{SAMPLE_LABEL}</span>
         </div>
         {report.clips.map((clip) => (

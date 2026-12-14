@@ -31,25 +31,25 @@ function keeperLine(playerId: string): { name: string; line: string } | null {
   const penales = count(evs, (e) => e.action === "penal");
   return {
     name: player.displayName,
-    line: `${atajadas} atajadas, ${salidas} salidas aéreas, ${pies} distribuciones con los pies, ${penales} penales · ${player.minutesLast6} min en los 6 partidos de la muestra.`,
+    line: `${atajadas} remates/duelos, ${salidas} centros aéreos, ${pies} acciones de juego con los pies, ${penales} penales · ${player.minutesLast6} min jugados en los 6 partidos de la muestra.`,
   };
 }
 
 const OFFENSE: { label: string; action: ActionKey }[] = [
-  { label: "Córners a favor · cerrados", action: "corner_favor_cerrado" },
-  { label: "Córners a favor · abiertos", action: "corner_favor_abierto" },
-  { label: "Córners a favor · cortos", action: "corner_favor_corto" },
-  { label: "Córners a favor · primer palo", action: "corner_favor_primer_palo" },
-  { label: "Córners a favor · segundo palo", action: "corner_favor_segundo_palo" },
+  { label: "ABP ofensivo · córner cerrado", action: "corner_favor_cerrado" },
+  { label: "ABP ofensivo · córner abierto", action: "corner_favor_abierto" },
+  { label: "ABP ofensivo · córner corto", action: "corner_favor_corto" },
+  { label: "ABP ofensivo · córner primer palo", action: "corner_favor_primer_palo" },
+  { label: "ABP ofensivo · córner segundo palo", action: "corner_favor_segundo_palo" },
 ];
 
 const DEFENSE: { label: string; action: ActionKey }[] = [
-  { label: "Córners en contra · cerrados", action: "corner_contra_cerrado" },
-  { label: "Córners en contra · abiertos", action: "corner_contra_abierto" },
-  { label: "Córners en contra · cortos", action: "corner_contra_corto" },
-  { label: "Córners en contra · primer palo", action: "corner_contra_primer_palo" },
-  { label: "Córners en contra · segundo palo", action: "corner_contra_segundo_palo" },
-  { label: "Marcas / zonas", action: "marca_zona" },
+  { label: "ABP defensivo · córner cerrado", action: "corner_contra_cerrado" },
+  { label: "ABP defensivo · córner abierto", action: "corner_contra_abierto" },
+  { label: "ABP defensivo · córner corto", action: "corner_contra_corto" },
+  { label: "ABP defensivo · córner primer palo", action: "corner_contra_primer_palo" },
+  { label: "ABP defensivo · córner segundo palo", action: "corner_contra_segundo_palo" },
+  { label: "Defensa del espacio / marca", action: "marca_zona" },
 ];
 
 export function isPrematchQuery(q: string): boolean {
@@ -77,24 +77,24 @@ export function buildPrematchReport(rivalId?: string): PrematchReport {
   const clips = [...picked.values()];
 
   const lines = [
-    `Informe pre-partido · ${rival.name}`,
+    `Pre-partido rival · ${rival.name}`,
     SAMPLE_LABEL,
-    "Control humano · el criterio y la decisión final son del cuerpo técnico.",
+    "Corto, conciso y claro · sugerencias: el criterio y la decisión final son del cuerpo técnico.",
     "",
-    "Resumen de Arqueros",
+    "Arqueros (para el E.A.)",
     ...keepers.map((k) => `· ${k.name}: ${k.line}`),
     realNote,
     "",
-    "Pelota Parada Ofensiva (muestra)",
+    "ABP ofensivo (muestra)",
     ...offensive.map((r) => `· ${r.label}: ${r.value}`),
     "",
-    "Pelota Parada Defensiva (muestra)",
+    "ABP defensivo (muestra)",
     ...defensive.map((r) => `· ${r.label}: ${r.value}`),
     "",
-    `Alertas del Rival · ${rival.name}`,
+    `Análisis del rival · alertas · ${rival.name}`,
     ...rival.alerts.map((a) => `· [${a.level}] ${a.text}`),
     "",
-    "Lista de Clips Clave",
+    "Clips clave",
     ...clips.map((c) => {
       const player = playerById(c.playerId)?.displayName ?? c.playerId;
       return `· ${c.matchClock} · ${c.title} · ${player} · ${ACTION_LABEL[c.action]} · /player?id=${c.id}`;

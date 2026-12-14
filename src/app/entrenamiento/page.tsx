@@ -3,6 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { TRAINING_PENDING_MESSAGE, trainingConfigMissing } from "@/lib/training/config";
 import { cameraLabel, currentDecisions, fmtTime, KEEPER_ORDER, perKeeperCounts, progress } from "@/lib/training/logic";
 import { loadTrainingState } from "@/lib/training/store";
+import { A_CONFIRMAR, bloqueLabel, sugerir } from "@/lib/training/metodologia";
 import type { TrainingState } from "@/lib/training/types";
 
 export const dynamic = "force-dynamic";
@@ -83,7 +84,8 @@ export default async function EntrenamientoPage() {
             <table className="w-full text-[12px]">
               <thead className="text-[#8A8A98] text-left text-[10.5px]">
                 <tr>
-                  <th className="py-1 pr-2">Ejercicio (sugerido)</th>
+                  <th className="py-1 pr-2">Tarea (sugerida)</th>
+                  <th className="pr-2">Bloque · restricciones</th>
                   <th className="pr-2">Tramo</th>
                   <th className="pr-2 text-right">Acciones</th>
                   <th className="text-right">Revisadas</th>
@@ -99,6 +101,12 @@ export default async function EntrenamientoPage() {
                         {d.tipo_tarea}
                         {d.simultaneas ? <span className="tg amb ml-1.5">parejas</span> : null}
                       </td>
+                      <td className="pr-2 text-[11px] text-[#a9a9b6]">
+                        {(() => {
+                          const sg = sugerir({ accion: null, tipo_tarea: d.tipo_tarea, is_simultaneous: false, side: null });
+                          return bloqueLabel(sg.bloque) + (sg.restricciones.length ? " · " + sg.restricciones.join(", ") : "");
+                        })()}
+                      </td>
                       <td className="pr-2 tabular-nums text-[#a9a9b6]">
                         {fmtTime(d.inicio_s)}–{fmtTime(Math.round(d.fin_s))}
                       </td>
@@ -112,6 +120,25 @@ export default async function EntrenamientoPage() {
             </table>
           </div>
         ))}
+      </div>
+
+      <div className="card p-4 text-[12px] text-[#a9a9b6] grid gap-1.5" data-testid="estructura-sesion">
+        <div className="text-[13px] font-semibold text-[#ededf2]">Estructura de la sesión</div>
+        <div className="flex gap-1.5 flex-wrap">
+          {["Calentamiento", "Lúdico", "Analítico", "Físico", "Situacional", "Integrado"].map((b) => (
+            <span key={b} className={"chip" + (b === "Analítico" ? " on" : "")}>{b}</span>
+          ))}
+        </div>
+        <p className="text-[11px]">
+          Los 7 ejercicios filmados se ven como trabajo de gesto aislado: Pulso sugiere el bloque <b>Analítico</b> ({A_CONFIRMAR}). Los objetos del ejercicio (muñecos,
+          pantalla, estacas, parejas) se muestran como <b>restricciones</b> de la tarea. Bloque, técnica y «¿Hubo aprendizaje?» los carga el cuerpo técnico desde la videoteca.
+        </p>
+        {state.tareaDatos.length > 0 && (
+          <p className="text-[11px] text-[#ffc46b]">
+            {state.tareaDatos.length} servicios (envíos a izquierda o derecha) quedan como dato de la tarea: no son acción técnica del arquero, así que no entran en la cola, la
+            videoteca ni los conteos. No se borró nada: las decisiones anteriores siguen guardadas.
+          </p>
+        )}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

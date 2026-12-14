@@ -28,7 +28,7 @@ export function RivalesBoard() {
     <>
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-[21px] font-bold tracking-tight">Scouting de rivales y pelota parada rival</h1>
+          <h1 className="text-[21px] font-bold tracking-tight">Análisis del rival · arqueros y ABP rival</h1>
           <p className="text-[11.5px] text-[#8A8A98] mt-1">Patrones de córners, pateadores de penales, remates concedidos y alertas para la charla pre-partido</p>
         </div>
         <span className="st lav">{SAMPLE_LABEL} · Rival A / Rival B</span>

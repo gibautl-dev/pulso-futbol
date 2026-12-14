@@ -1,4 +1,4 @@
-import { ACTION_LABEL, ACTION_SHORT, actionsForGroup } from "./catalog";
+import { ACTION_LABEL, ACTION_SHORT, actionLabelFor, actionsForGroup } from "./catalog";
 import { events, isRealEvent, matchById, playerById } from "./fixture";
 import type { ActionKey, AskResult, EventClip } from "./types";
 
@@ -13,12 +13,12 @@ function fold(s: string): string {
 }
 
 const ACTION_TERMS: { action: ActionKey; terms: string[] }[] = [
-  { action: "atajada_primer_palo", terms: ["primer palo", "palo cercano"] },
-  { action: "atajada_mano_cambiada", terms: ["mano cambiada", "mano menos habil"] },
-  { action: "atajada_mano_a_mano", terms: ["mano a mano", "manoamano", "1 vs 1", "uno contra uno", "achique"] },
-  { action: "salida_aerea", terms: ["salida aerea", "salidas aereas", "salida con punos", "centros", "centro colgado"] },
-  { action: "salida_pies", terms: ["salida a los pies", "salidas a los pies", "salida con los pies", "sale a los pies"] },
-  { action: "distribucion_presion", terms: ["distribucion", "juego con los pies", "bajo presion", "pase largo", "pase corto", "pies"] },
+  { action: "atajada_primer_palo", terms: ["primer palo", "palo cercano", "remate al primer palo"] },
+  { action: "atajada_mano_cambiada", terms: ["mano cambiada", "mano menos habil", "desvio", "desvios", "mano opuesta"] },
+  { action: "atajada_mano_a_mano", terms: ["mano a mano", "manoamano", "1 vs 1", "1vs1", "uno contra uno", "achique", "duelo", "duelos"] },
+  { action: "salida_aerea", terms: ["salida aerea", "salidas aereas", "salida con punos", "centros", "centro aereo", "centros aereos", "centro colgado"] },
+  { action: "salida_pies", terms: ["salida a los pies", "salidas a los pies", "salida con los pies", "sale a los pies", "salida del arco", "salidas del arco", "balon dividido"] },
+  { action: "distribucion_presion", terms: ["distribucion", "juego con los pies", "juegos con los pies", "bajo presion", "pase largo", "pase corto", "pase medio", "pases", "pies"] },
   { action: "penal", terms: ["penal", "penales", "penalty"] },
   { action: "corner_favor_cerrado", terms: ["corner a favor cerrado", "corners a favor cerrados"] },
   { action: "corner_favor_abierto", terms: ["corner a favor abierto"] },
@@ -31,9 +31,9 @@ const ACTION_TERMS: { action: ActionKey; terms: string[] }[] = [
   { action: "corner_contra_corto", terms: ["corner en contra corto"] },
   { action: "corner_contra_primer_palo", terms: ["corner en contra primer palo", "corner al primer palo"] },
   { action: "corner_contra_segundo_palo", terms: ["corner en contra segundo palo", "corner al segundo palo"] },
-  { action: "tiro_libre_lateral", terms: ["tiro libre lateral", "tiros libres laterales"] },
-  { action: "tiro_libre_frontal", terms: ["tiro libre frontal", "tiros libres frontales"] },
-  { action: "marca_zona", terms: ["marca", "marcas", "zona", "zonas", "barrera"] },
+  { action: "tiro_libre_lateral", terms: ["tiro libre lateral", "tiros libres laterales", "falta lateral", "faltas laterales"] },
+  { action: "tiro_libre_frontal", terms: ["tiro libre frontal", "tiros libres frontales", "falta centrada", "faltas centradas", "falta frontal"] },
+  { action: "marca_zona", terms: ["marca", "marcas", "zona", "zonas", "barrera", "defensa del espacio"] },
   { action: "gol_recibido", terms: ["gol recibido", "goles recibidos", "gol 3 0", "3 0", "90+4", "90 + 4", "anadido"] },
 ];
 
@@ -86,7 +86,16 @@ function detectActions(q: string): ActionKey[] {
   }
   if (found.length === 0 && /\bsalidas?\b/.test(q)) found.push("salida_aerea", "salida_pies");
   if (found.length === 0 && /\btiros? libres?\b/.test(q)) found.push("tiro_libre_lateral", "tiro_libre_frontal");
-  if (/\bpelota parada\b|\bset piece\b|\bbalón parado\b|\bbalon parado\b/.test(q)) {
+  if (found.length === 0 && /\bfaltas?\b/.test(q)) found.push("tiro_libre_lateral", "tiro_libre_frontal");
+  if (found.length === 0 && /\bremates?\b/.test(q)) found.push("atajada_primer_palo", "atajada_mano_cambiada");
+  // ABP ofensivo / defensivo (vocabulario del Departamento de Arqueros/as)
+  if (/\babp ofensiv/.test(q)) return [...new Set([...found, ...actionsForGroup("pelota_parada").filter((a) => a.startsWith("corner_favor"))])];
+  if (/\babp defensiv/.test(q)) {
+    const def = actionsForGroup("pelota_parada").filter((a) => a.startsWith("corner_contra") || a === "marca_zona");
+    const narrowed = found.filter((a) => def.includes(a));
+    return narrowed.length ? narrowed : def;
+  }
+  if (/\bpelota parada\b|\bset piece\b|\bbalón parado\b|\bbalon parado\b|\babp\b/.test(q)) {
     return [...new Set([...found, ...actionsForGroup("pelota_parada")])];
   }
   if (/\bcorners?\b|\bcórners?\b/.test(q) && found.length === 0) {
@@ -145,7 +154,7 @@ export function searchEvents(query: string, pool: EventClip[] = events): EventCl
   const tokens = tokenize(q);
   const scored = result.map((e) => {
     const hay = fold(
-      [e.title, e.detail, e.tags.join(" "), ACTION_LABEL[e.action], ACTION_SHORT[e.action], playerById(e.playerId)?.displayName, matchById(e.matchId)?.label].join(" "),
+      [e.title, e.detail, e.tags.join(" "), ACTION_LABEL[e.action], ACTION_SHORT[e.action], actionLabelFor(e), playerById(e.playerId)?.displayName, matchById(e.matchId)?.label].join(" "),
     );
     let score = 0;
     for (const t of tokens) if (hay.includes(t)) score += 2;
@@ -170,7 +179,7 @@ export function buildDraft(query: string, clips: EventClip[]): { draft: string; 
   if (!clips.length) {
     return {
       draft:
-        "No encontré jugadas etiquetadas que coincidan con esa consulta. Probá con Dibu Martínez en Brentford vs Chelsea o Argentina vs Benín, la pelota parada a favor contra Benín, un arquero de muestra (#1 o #12), un tipo de atajada o una situación de pelota parada.",
+        "No encontré jugadas etiquetadas para esa consulta. Probá con Dibu en Brentford vs Chelsea, el ABP a favor contra Benín, un arquero de muestra (#1 o #12), duelos, centros, juego con los pies o ABP defensivo.",
       highlights: [],
     };
   }
@@ -189,21 +198,21 @@ export function buildDraft(query: string, clips: EventClip[]): { draft: string; 
   const subject = players.length === 1 ? players[0] : players.join(" y ");
   const lines: string[] = [];
   lines.push(
-    `${subject} aparece en ${clips.length} jugada${clips.length === 1 ? "" : "s"} etiquetada${clips.length === 1 ? "" : "s"} (${actionSummary}) a lo largo de ${matches.join(", ")}.`,
+    `${subject}: ${clips.length} acci${clips.length === 1 ? "ón" : "ones"} (${actionSummary}) en ${matches.join(", ")}.`,
   );
   if (pressure.length) {
     lines.push(
-      `${pressure.length} de esas acciones se dieron bajo presión: conviene revisarlas antes de la charla táctica.`,
+      `${pressure.length} con presión: sugiero revisarlas primero.`,
     );
   }
   const highlights: string[] = [];
   if (losses.length) {
-    const tip = `Para la charla: revisar ${losses.length === 1 ? "el clip" : `los ${losses.length} clips`} con pérdida de referencia en pelota parada.`;
+    const tip = `Sugerencia: ver ${losses.length === 1 ? "el clip" : `los ${losses.length} clips`} con pérdida de referencia en ABP.`;
     lines.push(tip);
     highlights.push(tip);
   } else {
     const first = clips[0];
-    const tip = `Para la charla: empezar por “${first.title}” (${playerById(first.playerId)?.displayName} · ${matchById(first.matchId)?.label} · ${first.matchClock}).`;
+    const tip = `Sugerencia: empezar por “${first.title}” (${playerById(first.playerId)?.displayName} · ${matchById(first.matchId)?.label} · ${first.matchClock}).`;
     lines.push(tip);
     highlights.push(tip);
   }
@@ -221,6 +230,6 @@ export function askDeterministic(query: string): AskResult {
     highlights,
     source: "deterministic",
     notice:
-      "Borrador para el cuerpo técnico · La IA o el motor ordenan la evidencia; la decisión final es siempre del entrenador y su equipo.",
+      "Borrador corto para el E.A. · La IA ordena la evidencia y sugiere; la decisión final es del cuerpo técnico.",
   };
 }

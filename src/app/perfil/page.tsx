@@ -4,7 +4,7 @@ import { PerfilBoard } from "@/components/PerfilBoard";
 
 export default function PerfilPage() {
   return (
-    <AppShell crumb="Ficha de arquero" crumbCurrent="Ficha de jugador" path="/perfil" variant="rail">
+    <AppShell crumb="Perfil del arquero" crumbCurrent="Pilares y atributos" path="/perfil" variant="rail">
       <Suspense fallback={<p className="text-sm text-[#8A8A98]">Cargando ficha…</p>}>
         <PerfilBoard />
       </Suspense>

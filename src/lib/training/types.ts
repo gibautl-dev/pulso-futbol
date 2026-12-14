@@ -24,6 +24,9 @@ export interface Observation {
   thumb_path: string | null;
   side: "izquierda" | "derecha" | null;
   is_simultaneous: boolean;
+  /** false = no es acción técnica del arquero (p. ej. el servicio): dato de la tarea, fuera de cola, videoteca y conteos */
+  es_accion_arquero?: boolean;
+  motivo_exclusion?: string | null;
 }
 
 export interface ObservationWithUrls extends Observation {
@@ -66,8 +69,30 @@ export interface NewValidationInput {
   test_run_id?: string | null;
 }
 
+/** Metodología cargada por el cuerpo técnico (solo se agregan filas; vale la última). */
+export interface Annotation {
+  id: number;
+  observation_id: string;
+  bloque: string | null;
+  tecnica: string | null;
+  tecnica_variante: string | null;
+  restricciones: string[];
+  hubo_aprendizaje: "si" | "parcial" | "no" | "a_reevaluar" | null;
+  error_detectado: string | null;
+  correccion: string | null;
+  planificacion: string | null;
+  annotated_by: string;
+  created_at: string;
+}
+
+export type NewAnnotationInput = Omit<Annotation, "id" | "created_at">;
+
 export interface TrainingState {
+  /** Solo acciones del arquero (es_accion_arquero = true) */
   observations: ObservationWithUrls[];
+  /** Filas que no son acción del arquero (servicios): se muestran como dato de la tarea */
+  tareaDatos: Observation[];
+  annotations: Annotation[];
   keepers: Keeper[];
   validations: Validation[];
   /** epoch ms en que vencen los links firmados */

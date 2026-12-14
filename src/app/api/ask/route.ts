@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ACTION_LABEL } from "@/lib/catalog";
+import { actionLabelFor } from "@/lib/catalog";
 import { matchById, playerById } from "@/lib/fixture";
 import { askDeterministic, buildDraft, searchEvents } from "@/lib/query";
 
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
       player: playerById(c.playerId)?.displayName,
       match: matchById(c.matchId)?.label,
       clock: c.matchClock,
-      action: ACTION_LABEL[c.action],
+      action: actionLabelFor(c),
       tags: c.tags,
     }));
     const res = await fetch(`${baseUrl}/chat/completions`, {
@@ -42,11 +42,16 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         model,
         temperature: 0.2,
+        max_tokens: 180,
         messages: [
           {
             role: "system",
             content:
-              "Sos un asistente para el cuerpo técnico de fútbol. Redactá un borrador breve en español rioplatense (máximo 3 oraciones) a partir SOLO de las jugadas provistas. No inventes clips, nombres reales, ni métricas que no estén en la evidencia. Dejá claro que es un borrador y que la decisión es del cuerpo técnico.",
+              [
+                "Sos el asistente de Pulso Fútbol para el Departamento de Arqueros/as. Respondé en español rioplatense: corto, conciso y claro: máximo 3 oraciones y 60 palabras, texto corrido, sin listas, viñetas ni introducciones.",
+                "Usá el vocabulario del E.A. (entrenador/a de arqueros): duelo (1 vs 1), salida del arco, centros (aéreos / atrás / por adelante), remates (corta / media / larga distancia), desvío, despeje, juego con los pies (pase corto / medio / largo, con o sin presión), saques, ABP ofensivo / defensivo, ubicación en estrategia, defensa del espacio.",
+                "Trabajá SOLO con las jugadas provistas: no inventes clips, nombres reales ni métricas. Sugerí, no ordenes: el criterio final es del cuerpo técnico.",
+              ].join(" "),
           },
           {
             role: "user",
@@ -68,7 +73,7 @@ export async function POST(req: Request) {
       highlights: fallback.highlights,
       source: "openai",
       notice:
-        "Borrador generado sobre las jugadas filtradas · Revisar antes de la charla · La decisión final es del cuerpo técnico.",
+        "Borrador corto sobre las jugadas filtradas · Es una sugerencia: la decisión final es del cuerpo técnico.",
     });
   } catch {
     return NextResponse.json(base);

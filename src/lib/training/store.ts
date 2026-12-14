@@ -2,7 +2,9 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { trainingLocalDir } from "./config";
 import type {
+  Annotation,
   Keeper,
+  NewAnnotationInput,
   KeeperLetter,
   NewValidationInput,
   Observation,
@@ -165,9 +167,47 @@ export async function signPaths(paths: string[]): Promise<Record<string, string>
   return out;
 }
 
+export async function listAnnotations(): Promise<Annotation[]> {
+  if (trainingLocalDir()) return readLocal<Annotation[]>("annotations.json", []);
+  const out: Annotation[] = [];
+  const page = 1000;
+  for (let offset = 0; offset < 50000; offset += page) {
+    const res = await sb(`/rest/v1/training_annotations?select=*&order=id.asc&limit=${page}&offset=${offset}`);
+    const rows = (await res.json()) as Annotation[];
+    out.push(...rows);
+    if (rows.length < page) break;
+  }
+  return out;
+}
+
+export async function insertAnnotation(row: NewAnnotationInput): Promise<Annotation> {
+  if (trainingLocalDir()) {
+    const all = await readLocal<Annotation[]>("annotations.json", []);
+    const created: Annotation = { ...row, id: all.reduce((m, v) => Math.max(m, v.id), 0) + 1, created_at: new Date().toISOString() };
+    await writeLocal("annotations.json", [...all, created]);
+    return created;
+  }
+  const res = await sb("/rest/v1/training_annotations?select=*", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify([row]),
+  });
+  return ((await res.json()) as Annotation[])[0];
+}
+
+/** Acciones del arquero (excluye las marcadas es_accion_arquero = false, p. ej. servicios). */
+export async function listKeeperActions(): Promise<Observation[]> {
+  return (await listObservations()).filter((o) => o.es_accion_arquero !== false);
+}
+
 export async function loadTrainingState(opts: { withClips?: boolean } = {}): Promise<TrainingState> {
   const withClips = opts.withClips ?? true;
-  const [observations, keepers, validations] = await Promise.all([listObservations(), listKeepers(), listValidations()]);
+  const [allObs, keepers, allValidations, annotations] = await Promise.all([listObservations(), listKeepers(), listValidations(), listAnnotations()]);
+  const observations = allObs.filter((o) => o.es_accion_arquero !== false);
+  const tareaDatos = allObs.filter((o) => o.es_accion_arquero === false);
+  const keep = new Set(observations.map((o) => o.id));
+  // Las validaciones de filas excluidas siguen en la base (no se tocan); solo no cuentan acá.
+  const validations = allValidations.filter((v) => keep.has(v.observation_id));
   const paths = keepers.map((k) => k.photo_path ?? "");
   if (withClips) for (const o of observations) paths.push(o.clip_path ?? "", o.thumb_path ?? "");
   const urls = await signPaths(paths);
@@ -179,6 +219,8 @@ export async function loadTrainingState(opts: { withClips?: boolean } = {}): Pro
     })),
     keepers: keepers.map((k) => ({ ...k, photo_url: k.photo_path ? urls[k.photo_path] : undefined })),
     validations,
+    tareaDatos,
+    annotations: annotations.filter((a) => keep.has(a.observation_id)),
     expiresAt: Date.now() + (SIGNED_URL_TTL_S - 120) * 1000,
   };
 }

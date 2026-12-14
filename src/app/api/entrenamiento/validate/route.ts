@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { NO_STORE, trainingGuard } from "@/lib/training/guard";
 import { isFinalKeeper } from "@/lib/training/logic";
-import { insertValidations, listObservations } from "@/lib/training/store";
+import { insertValidations, listKeeperActions } from "@/lib/training/store";
 import type { NewValidationInput } from "@/lib/training/types";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Lista de decisiones inválida." }, { status: 400 });
   }
   try {
-    const observations = await listObservations();
+    const observations = await listKeeperActions();
     const ids = new Set(observations.map((o) => o.id));
     const items: NewValidationInput[] = [];
     for (const raw of body.items as Record<string, unknown>[]) {

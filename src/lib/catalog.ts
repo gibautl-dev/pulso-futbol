@@ -1,28 +1,28 @@
-import type { ActionKey, FilterGroup } from "./types";
+import type { ActionKey, EventClip, FilterGroup } from "./types";
+
+// Glosario del Departamento de Arqueros/as (metodología Martín Tocalli).
+// Solo cambian los textos y el agrupamiento visible: las claves internas (ActionKey) quedan igual.
 
 export const FILTER_GROUPS: FilterGroup[] = [
   {
     id: "arqueros",
     label: "Arqueros",
     subgroups: [
-      {
-        id: "atajadas",
-        label: "Atajadas",
-        actions: ["atajada_primer_palo", "atajada_mano_cambiada", "atajada_mano_a_mano"],
-      },
-      { id: "salidas", label: "Salidas (aéreas / a los pies)", actions: ["salida_aerea", "salida_pies"] },
-      { id: "pies", label: "Juego con los pies / bajo presión", actions: ["distribucion_presion"] },
-      { id: "penales", label: "Penales", actions: ["penal"] },
+      { id: "remates", label: "Remates", actions: ["atajada_primer_palo", "atajada_mano_cambiada"] },
+      { id: "duelos", label: "Duelos y salidas del arco", actions: ["atajada_mano_a_mano", "salida_pies"] },
+      { id: "centros", label: "Centros", actions: ["salida_aerea"] },
+      { id: "pies", label: "Juego con los pies", actions: ["distribucion_presion"] },
+      { id: "penales", label: "ABP · Penal", actions: ["penal"] },
       { id: "goles_recibidos", label: "Goles recibidos", actions: ["gol_recibido"] },
     ],
   },
   {
     id: "pelota_parada",
-    label: "Pelota parada",
+    label: "ABP (balón parado)",
     subgroups: [
       {
         id: "corners_favor",
-        label: "Córners a favor",
+        label: "ABP ofensivo · córners",
         actions: [
           "corner_favor_cerrado",
           "corner_favor_abierto",
@@ -34,7 +34,7 @@ export const FILTER_GROUPS: FilterGroup[] = [
       },
       {
         id: "corners_contra",
-        label: "Córners en contra",
+        label: "ABP defensivo · córners",
         actions: [
           "corner_contra_cerrado",
           "corner_contra_abierto",
@@ -43,68 +43,83 @@ export const FILTER_GROUPS: FilterGroup[] = [
           "corner_contra_segundo_palo",
         ],
       },
-      {
-        id: "tiros_libres",
-        label: "Tiros libres",
-        actions: ["tiro_libre_lateral", "tiro_libre_frontal"],
-      },
-      { id: "penales_favor", label: "Penales", actions: ["penal"] },
-      { id: "marcas", label: "Marcas / zonas", actions: ["marca_zona"] },
+      { id: "tiros_libres", label: "Faltas (centradas / laterales)", actions: ["tiro_libre_lateral", "tiro_libre_frontal"] },
+      { id: "penales_favor", label: "Penal", actions: ["penal"] },
+      { id: "marcas", label: "Defensa del espacio / marca", actions: ["marca_zona"] },
     ],
   },
 ];
 
 export const ACTION_LABEL: Record<ActionKey, string> = {
-  atajada_primer_palo: "Atajadas · primer palo",
-  atajada_mano_cambiada: "Atajadas · mano cambiada",
-  atajada_mano_a_mano: "Atajadas · mano a mano",
-  salida_aerea: "Salidas aéreas",
-  salida_pies: "Salida a los pies",
-  distribucion_presion: "Distribución / pies",
-  penal: "Penales",
-  corner_favor_cerrado: "Córner a favor · cerrado",
-  corner_favor_abierto: "Córner a favor · abierto",
-  corner_favor_corto: "Córner a favor · corto",
-  corner_favor_primer_palo: "Córner a favor · primer palo",
-  corner_favor_segundo_palo: "Córner a favor · segundo palo",
-  corner_favor_centro: "Córner a favor · centro al área",
-  corner_contra_cerrado: "Córner en contra · cerrado",
-  corner_contra_abierto: "Córner en contra · abierto",
-  corner_contra_corto: "Córner en contra · corto",
-  corner_contra_primer_palo: "Córner en contra · primer palo",
-  corner_contra_segundo_palo: "Córner en contra · segundo palo",
-  tiro_libre_lateral: "Tiro libre lateral",
-  tiro_libre_frontal: "Tiro libre frontal",
-  marca_zona: "Marcas / zonas",
+  atajada_primer_palo: "Remate · primer palo",
+  atajada_mano_cambiada: "Desvío · mano opuesta",
+  atajada_mano_a_mano: "Duelo (1 vs 1)",
+  salida_aerea: "Centros · aéreos",
+  salida_pies: "Salida del arco · a los pies",
+  distribucion_presion: "Juego con los pies",
+  penal: "ABP · Penal",
+  corner_favor_cerrado: "ABP ofensivo · córner cerrado",
+  corner_favor_abierto: "ABP ofensivo · córner abierto",
+  corner_favor_corto: "ABP ofensivo · córner corto",
+  corner_favor_primer_palo: "ABP ofensivo · córner primer palo",
+  corner_favor_segundo_palo: "ABP ofensivo · córner segundo palo",
+  corner_favor_centro: "ABP ofensivo · córner centro al área",
+  corner_contra_cerrado: "ABP defensivo · córner cerrado",
+  corner_contra_abierto: "ABP defensivo · córner abierto",
+  corner_contra_corto: "ABP defensivo · córner corto",
+  corner_contra_primer_palo: "ABP defensivo · córner primer palo",
+  corner_contra_segundo_palo: "ABP defensivo · córner segundo palo",
+  tiro_libre_lateral: "ABP · falta lateral",
+  tiro_libre_frontal: "ABP · falta centrada (frontal)",
+  marca_zona: "Defensa del espacio / marca",
   gol_recibido: "Gol recibido",
 };
 
 export const ACTION_SHORT: Record<ActionKey, string> = {
-  atajada_primer_palo: "Atajadas",
-  atajada_mano_cambiada: "Atajadas",
-  atajada_mano_a_mano: "Atajadas",
-  salida_aerea: "Salidas",
-  salida_pies: "Salidas",
-  distribucion_presion: "Distribuciones",
-  penal: "Penales",
-  corner_favor_cerrado: "Córner a favor",
-  corner_favor_abierto: "Córner a favor",
-  corner_favor_corto: "Córner a favor",
-  corner_favor_primer_palo: "Córner a favor",
-  corner_favor_segundo_palo: "Córner a favor",
-  corner_favor_centro: "Córner a favor",
-  corner_contra_cerrado: "Córner en contra",
-  corner_contra_abierto: "Córner en contra",
-  corner_contra_corto: "Córner en contra",
-  corner_contra_primer_palo: "Córner en contra",
-  corner_contra_segundo_palo: "Córner en contra",
-  tiro_libre_lateral: "Tiro libre",
-  tiro_libre_frontal: "Tiro libre",
-  marca_zona: "Zona",
+  atajada_primer_palo: "Remates",
+  atajada_mano_cambiada: "Desvíos",
+  atajada_mano_a_mano: "Duelos",
+  salida_aerea: "Centros",
+  salida_pies: "Salidas del arco",
+  distribucion_presion: "Juego con los pies",
+  penal: "Penal",
+  corner_favor_cerrado: "ABP ofensivo",
+  corner_favor_abierto: "ABP ofensivo",
+  corner_favor_corto: "ABP ofensivo",
+  corner_favor_primer_palo: "ABP ofensivo",
+  corner_favor_segundo_palo: "ABP ofensivo",
+  corner_favor_centro: "ABP ofensivo",
+  corner_contra_cerrado: "ABP defensivo",
+  corner_contra_abierto: "ABP defensivo",
+  corner_contra_corto: "ABP defensivo",
+  corner_contra_primer_palo: "ABP defensivo",
+  corner_contra_segundo_palo: "ABP defensivo",
+  tiro_libre_lateral: "Faltas",
+  tiro_libre_frontal: "Faltas",
+  marca_zona: "Defensa del espacio",
   gol_recibido: "Gol recibido",
 };
 
 export function actionsForGroup(groupId: "arqueros" | "pelota_parada"): ActionKey[] {
   const group = FILTER_GROUPS.find((g) => g.id === groupId);
   return group ? group.subgroups.flatMap((s) => s.actions) : [];
+}
+
+function foldTag(s: string): string {
+  return s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+/** Juego con los pies: distancia del pase (corto / medio / largo) y presión (con / sin), leídos de las etiquetas. */
+export function feetVariant(ev: Pick<EventClip, "tags" | "pressure" | "title">): { distancia: "corto" | "medio" | "largo" | null; presion: boolean } {
+  const hay = foldTag([...ev.tags, ev.title].join(" "));
+  const distancia = /pase largo|larga|largo/.test(hay) ? "largo" : /pase medio|media|medio/.test(hay) ? "medio" : /pase corto|corta|corto/.test(hay) ? "corto" : null;
+  const presion = ev.pressure || /bajo presion|presion/.test(hay);
+  return { distancia, presion };
+}
+
+/** Etiqueta completa de una jugada con el glosario (agrega la variante del juego con los pies). */
+export function actionLabelFor(ev: Pick<EventClip, "action" | "tags" | "pressure" | "title">): string {
+  if (ev.action !== "distribucion_presion") return ACTION_LABEL[ev.action];
+  const v = feetVariant(ev);
+  return ["Juego con los pies", v.distancia ? "pase " + v.distancia : null, v.presion ? "con presión" : "sin presión"].filter(Boolean).join(" · ");
 }

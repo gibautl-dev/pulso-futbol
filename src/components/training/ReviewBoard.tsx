@@ -17,6 +17,7 @@ import {
   type Batch,
 } from "@/lib/training/logic";
 import type { FinalKeeper, Keeper, KeeperLetter, ObservationWithUrls, TrainingState, Validation } from "@/lib/training/types";
+import { A_CONFIRMAR, bloqueLabel, sugerir, tecnicaLabel } from "@/lib/training/metodologia";
 
 type Mode = "cola" | "tandas" | "prueba" | "todas";
 interface UndoEntry {
@@ -492,6 +493,17 @@ export function ReviewBoard({ initialObs = null }: { initialObs?: string | null 
                     </span>
                   )}
                 </div>
+                {(() => {
+                  const sg = sugerir(item);
+                  return (
+                    <div className="text-[11.5px] text-[#a9a9b6]">
+                      <span className="text-[#8A8A98]">Metodología:</span> {bloqueLabel(sg.bloque)} · {tecnicaLabel(sg.tecnica)}
+                      {sg.variante ? " · " + sg.variante : ""}
+                      {sg.restricciones.length ? " · restricciones: " + sg.restricciones.join(", ") : ""}{" "}
+                      <span className="text-[#ffc46b]">({A_CONFIRMAR})</span>
+                    </div>
+                  );
+                })()}
                 {item.detalle && (
                   <div>
                     <span className="text-[#8A8A98]">Detalle:</span> {item.detalle}

@@ -9,6 +9,7 @@ import { FIFA_WINDOW, SAMPLE_LABEL, SQUAD_STATUS, UPCOMING } from "@/data/sample
 import { ACTION_SHORT } from "@/lib/catalog";
 import { environment, eventById, events, isRealPlayer, originalTimecode, playerById, players, workload } from "@/lib/fixture";
 import { matchAccent } from "@/lib/matchAccent";
+import { PilaresPerfil } from "./PilaresPerfil";
 
 function SourceSwitch({ currentId, isReal }: { currentId: string; isReal: boolean }) {
   const samplePlayers = players.filter((p) => p.source !== "real");
@@ -19,7 +20,7 @@ function SourceSwitch({ currentId, isReal }: { currentId: string; isReal: boolea
           Real · Dibu Martínez
         </Link>
         <Link href={`/perfil?id=${ARG_SET_PIECE_ID}`} className={`chip${isReal && currentId === ARG_SET_PIECE_ID ? " on" : ""}`}>
-          Real · Pelota parada Argentina
+          Real · ABP Argentina
         </Link>
         <Link href={`/perfil?id=${isReal ? "gk-1" : currentId}`} className={`chip${!isReal ? " on" : ""}`}>
           Fichas de muestra
@@ -66,6 +67,7 @@ export function PerfilBoard() {
           </div>
         </div>
         <p className="text-[10.5px] text-[#8A8A98]">Sin carga, agenda ni zonas reales en Fase 1 · esos bloques viven en las fichas de muestra. Cada partido se cuenta por separado.</p>
+        {player.role !== "equipo" ? <PilaresPerfil playerId={player.id} nombre={profile?.headline ?? player.displayName} /> : null}
 
         {(profile?.blocks ?? []).map((block) => {
           const matchEvents = events
@@ -165,6 +167,8 @@ export function PerfilBoard() {
           <span className={`st ${player.loadIndex >= 1.1 ? "amb" : "lime"}`}>Carga {player.loadLabel}</span>
         </div>
       </div>
+
+      {player.role === "arquero" ? <PilaresPerfil playerId={player.id} nombre={player.displayName} /> : null}
 
       <div className="grid gap-3.5 lg:grid-cols-[1.45fr_1fr] flex-1 min-h-0">
         <div className="card p-4 flex flex-col min-h-0">

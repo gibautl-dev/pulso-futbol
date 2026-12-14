@@ -148,7 +148,7 @@ export function ClipsBoard() {
       <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
         <div className="card p-4">
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h4 className="text-[13px] font-bold">Zonas de caída · pelota parada</h4>
+            <h4 className="text-[13px] font-bold">Zonas de caída · ABP</h4>
             <span className="st lav">{SAMPLE_LABEL}</span>
           </div>
           <DropZoneMap counts={zoneCounts} active={activeZone} onSelect={selectZone} />
@@ -184,7 +184,7 @@ export function ClipsBoard() {
         </div>
         <div className="card p-4">
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h4 className="text-[13px] font-bold">¿Adónde van los tiros libres?</h4>
+            <h4 className="text-[13px] font-bold">¿Adónde van las faltas directas?</h4>
             <span className="st lav">Muestra · ilustrativo</span>
           </div>
           <FreeKickMap counts={fkCounts} active={fkCell} onSelect={selectFk} />
@@ -233,7 +233,7 @@ export function ClipsBoard() {
             Arqueros
           </button>
           <button className={`chip${category === "pelota_parada" ? " on" : ""}`} onClick={() => setCategory("pelota_parada")}>
-            Pelota parada
+            ABP
           </button>
           {REAL_BLOCKS.map((b) => (
             <button

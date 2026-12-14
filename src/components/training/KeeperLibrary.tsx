@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { byCameraTime, cameraLabel, currentDecisions, fmtTime, KEEPER_ORDER } from "@/lib/training/logic";
+import { A_CONFIRMAR, currentAnnotations, metodologiaDe, tecnicaLabel, type Metodologia } from "@/lib/training/metodologia";
 import type { FinalKeeper, Keeper, KeeperLetter, ObservationWithUrls, TrainingState, Validation } from "@/lib/training/types";
+import { MetodologiaPanel } from "./MetodologiaPanel";
 
 type KeeperFilter = "todos" | KeeperLetter;
 type View = "validadas" | "descartadas";
@@ -11,9 +13,12 @@ type View = "validadas" | "descartadas";
 interface LibItem {
   o: ObservationWithUrls;
   v: Validation;
-  /** acción corregida por el cuerpo técnico si existe; si no, la sugerida */
-  accion: string;
+  /** descripción: la corregida por el cuerpo técnico si existe; si no, la sugerida */
+  descripcion: string;
   corregida: boolean;
+  met: Metodologia;
+  /** técnica (glosario de Martín): la cargada por el cuerpo técnico o la sugerida */
+  accion: string;
 }
 
 const SIN_ACCION = "Sin acción";
@@ -76,6 +81,7 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
 
   // solo decisiones vigentes (no deshechas)
   const decided = useMemo(() => currentDecisions(data?.validations ?? []), [data]);
+  const anns = useMemo(() => currentAnnotations(data?.annotations ?? []), [data]);
 
   const { validadas, descartadas, pendientes } = useMemo(() => {
     const val: LibItem[] = [];
@@ -88,12 +94,13 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
         continue;
       }
       const corr = (v.accion_corregida ?? "").trim();
-      const it: LibItem = { o, v, accion: corr || o.accion || SIN_ACCION, corregida: !!corr };
+      const met = metodologiaDe(o, anns.get(o.id));
+      const it: LibItem = { o, v, descripcion: corr || o.accion || SIN_ACCION, corregida: !!corr, met, accion: tecnicaLabel(met.tecnica) };
       if (v.final_keeper === "descartada") desc.push(it);
       else val.push(it);
     }
     return { validadas: val, descartadas: desc, pendientes: pend };
-  }, [obs, decided]);
+  }, [obs, decided, anns]);
 
   const perKeeper = useMemo(() => {
     const out = Object.fromEntries(KEEPER_ORDER.map((L) => [L, 0])) as Record<KeeperLetter, number>;
@@ -220,6 +227,7 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
       </div>
       <p className="text-[10.5px] text-[#6e6e7c] -mt-1">
         Conteos de acciones validadas, sin depurar duplicados entre cámaras. {pendientes} observaciones sin decisión del cuerpo técnico no aparecen acá.
+        {data.tareaDatos?.length ? " " + data.tareaDatos.length + " servicios quedan fuera: son dato de la tarea, no acción técnica del arquero." : ""}
         Fotos de referencia provisorias.
       </p>
 
@@ -231,7 +239,8 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
               {selected.v.final_keeper === "descartada" ? "Descartada" : keeperName(selected.v.final_keeper, keepers)}
             </span>
             <span className="tg">{cameraLabel(selected.o.camara)}</span>
-            <span className="text-[13px] font-semibold">{selected.accion}</span>
+            <span className="text-[13px] font-semibold">{selected.accion}{selected.met.variante ? " · " + selected.met.variante : ""}</span>
+            {!selected.met.confirmado && <span className="st amb">{A_CONFIRMAR}</span>}
             <span className="text-[11.5px] text-[#8A8A98] tabular-nums">
               {fmtTime(selected.o.observacion_s)} del archivo · {selected.o.id}
             </span>
@@ -285,10 +294,11 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
               <Meta label="Cámara" value={cameraLabel(selected.o.camara) + " · archivo camara_" + selected.o.camara + ".mp4"} />
               <Meta label="Segundo en el video original" value={fmtTime(selected.o.observacion_s) + " (" + selected.o.observacion_s + " s)"} />
               <Meta
-                label="Acción"
-                value={selected.accion + (selected.corregida ? " (corregida por el cuerpo técnico; sugerida: " + (selected.o.accion ?? "—") + ")" : "")}
+                label="Descripción de la acción"
+                value={selected.descripcion + (selected.corregida ? " (corregida por el cuerpo técnico; sugerida: " + (selected.o.accion ?? "—") + ")" : " (sugerida)")}
               />
-              <Meta label="Ejercicio (sugerido)" value={selected.o.tipo_tarea} />
+              <Meta label="Tarea (sugerida)" value={selected.o.tipo_tarea} />
+              <MetodologiaPanel key={selected.o.id + ":" + (selected.met.anotacion?.id ?? "s")} o={selected.o} met={selected.met} onSaved={() => void load()} />
               {selected.o.detalle && <Meta label="Detalle" value={selected.o.detalle} />}
               <Meta label="Validó" value={selected.v.validated_by} />
               <Meta label="Cuándo" value={fmtWhen(selected.v.validated_at)} />
@@ -324,7 +334,7 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
           </button>
         </div>
         <div className="flex gap-2 flex-wrap items-center">
-          <span className="text-[11px] text-[#8A8A98] w-[62px]">Acción</span>
+          <span className="text-[11px] text-[#8A8A98] w-[62px]">Técnica</span>
           <button className={"chip" + (accion === "todas" ? " on" : "")} onClick={() => setAccion("todas")}>Todas</button>
           {accionOptions.map((a) => (
             <button key={a} className={"chip" + (accion === a ? " on" : "")} onClick={() => setAccion(a)}>
@@ -376,7 +386,12 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
                     </span>
                   </div>
                   <div className="p-2">
-                    <div className="text-[11.5px] font-semibold leading-tight line-clamp-2">{it.accion}{it.corregida ? " ✎" : ""}</div>
+                    <div className="text-[11.5px] font-semibold leading-tight line-clamp-2">
+                      {it.accion}
+                      {it.met.variante ? " · " + it.met.variante : ""}
+                      {it.met.confirmado ? " ✓" : " ·sug."}
+                    </div>
+                    <div className="text-[10px] text-[#6e6e7c] leading-tight truncate" title={it.descripcion}>{it.descripcion}{it.corregida ? " ✎" : ""}</div>
                     <div className="text-[10.5px] text-[#8A8A98] mt-0.5 truncate">
                       {k ? k.name : "Descartada"} · {cameraLabel(it.o.camara)}
                     </div>
@@ -386,14 +401,14 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
             })}
           </div>
         )}
-        <p className="text-[10.5px] text-[#6e6e7c] mt-2">⧉ = instante simultáneo (dos arqueros a la vez) · ✎ = acción corregida por el cuerpo técnico.</p>
+        <p className="text-[10.5px] text-[#6e6e7c] mt-2">⧉ = instante simultáneo (dos arqueros a la vez) · ✎ = descripción corregida por el cuerpo técnico · ✓ = técnica cargada por el cuerpo técnico · sug. = técnica sugerida, a confirmar con Martín.</p>
       </div>
 
       {/* resumen por arquero */}
       <div>
         <div className="flex items-baseline gap-2 flex-wrap">
           <h2 className="text-[15px] font-bold">Resumen por arquero</h2>
-          <span className="text-[10.5px] text-[#ffc46b]">Sin depurar duplicados entre cámaras · solo acciones validadas, sin descartadas</span>
+          <span className="text-[10.5px] text-[#ffc46b]">Por técnica (glosario de Martín; las sugeridas están a confirmar) · sin depurar duplicados entre cámaras · solo acciones validadas, sin descartadas</span>
         </div>
         <div className="grid gap-3 mt-2 sm:grid-cols-2 xl:grid-cols-4">
           {summaryKeepers.map((L) => {

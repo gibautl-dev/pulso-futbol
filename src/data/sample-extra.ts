@@ -158,9 +158,9 @@ export const RIVALS: Rival[] = [
     nextMatch: "Fecha FIFA · partido 1 (muestra)",
     cornersFor: { cerrado: 14, abierto: 6, corto: 3, primer_palo: 11, segundo_palo: 5 },
     setPieceShotsConceded: [
-      { label: "Remates concedidos tras córner", value: 9 },
-      { label: "Remates concedidos tras tiro libre lateral", value: 5 },
-      { label: "Remates concedidos tras tiro libre frontal", value: 3 },
+      { label: "Remates tras ABP · córner", value: 9 },
+      { label: "Remates tras ABP · falta lateral", value: 5 },
+      { label: "Remates tras ABP · falta centrada", value: 3 },
     ],
     penaltyTakers: [
       { name: "Pateador A1", foot: "diestro", attempts: 7, cells: { baja_izq: 4, alta_der: 2, baja_centro: 1 } },
@@ -180,9 +180,9 @@ export const RIVALS: Rival[] = [
     nextMatch: "Fecha FIFA · partido 2 (muestra)",
     cornersFor: { cerrado: 5, abierto: 12, corto: 6, primer_palo: 4, segundo_palo: 10 },
     setPieceShotsConceded: [
-      { label: "Remates concedidos tras córner", value: 6 },
-      { label: "Remates concedidos tras tiro libre lateral", value: 7 },
-      { label: "Remates concedidos tras tiro libre frontal", value: 2 },
+      { label: "Remates tras ABP · córner", value: 6 },
+      { label: "Remates tras ABP · falta lateral", value: 7 },
+      { label: "Remates tras ABP · falta centrada", value: 2 },
     ],
     penaltyTakers: [
       { name: "Pateador B1", foot: "diestro", attempts: 5, cells: { alta_izq: 2, baja_der: 2, alta_centro: 1 } },
