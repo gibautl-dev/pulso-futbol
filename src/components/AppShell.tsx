@@ -19,6 +19,7 @@ const NAV = [
   { href: "/rivales", label: "Rivales (muestra)", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
   { href: "/entrenamiento", label: "Entrenamiento", icon: IconEntrenamiento, match: (p: string) => p === "/entrenamiento" },
   { href: "/entrenamiento/revision", label: "Revisión de acciones", icon: IconEntrenamiento, match: (p: string) => p.startsWith("/entrenamiento/revision"), sub: true },
+  { href: "/entrenamiento/arqueros", label: "Videoteca por arquero", icon: IconEntrenamiento, match: (p: string) => p.startsWith("/entrenamiento/arqueros"), sub: true },
 ];
 
 export function AppShell({

@@ -67,7 +67,10 @@ export default async function EntrenamientoPage() {
             Sesión con 4 archivos de cámara (1A, 1B, 1C y 2) · fecha y sincronía entre cámaras pendientes de confirmar · registros por archivo
           </p>
         </div>
-        <Link href="/entrenamiento/revision" className="cta">Revisar acciones ({stats.priorityPending} prioritarias)</Link>
+        <div className="flex gap-2 flex-wrap">
+          <Link href="/entrenamiento/arqueros" className="cta">Videoteca por arquero ({stats.validated} validadas)</Link>
+          <Link href="/entrenamiento/revision" className="chip">Revisar acciones ({stats.priorityPending} prioritarias)</Link>
+        </div>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">
@@ -119,13 +122,13 @@ export default async function EntrenamientoPage() {
             {KEEPER_ORDER.map((L) => {
               const k = state!.keepers.find((x) => x.letter === L);
               return (
-                <div key={L} className="text-center">
+                <Link key={L} href={"/entrenamiento/arqueros?arquero=" + L} className="text-center block rounded-md hover:opacity-90" title={"Ver clips de " + (k?.name ?? L)}>
                   <div className="w-full aspect-[2/3] rounded-md overflow-hidden bg-[#0e0e12]">
                     {k?.photo_url && <img src={k.photo_url} alt={k.name} className="w-full h-full object-cover" />}
                   </div>
                   <div className="text-[18px] font-extrabold tabular-nums mt-1.5">{perKeeper[L]}</div>
                   <div className="text-[11px] leading-tight">{k?.name ?? L}</div>
-                </div>
+                </Link>
               );
             })}
           </div>

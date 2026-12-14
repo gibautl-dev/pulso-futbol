@@ -48,7 +48,8 @@ function finalLabel(v: FinalKeeper | null | undefined, keepers: Map<string, Keep
   return keepers.get(v)?.name ?? v;
 }
 
-export function ReviewBoard() {
+// initialObs: enlace desde la videoteca (/entrenamiento/revision?obs=OBS-xxx) para corregir esa acción
+export function ReviewBoard({ initialObs = null }: { initialObs?: string | null }) {
   const [data, setData] = useState<TrainingState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -57,7 +58,7 @@ export function ReviewBoard() {
   const [mode, setMode] = useState<Mode>("cola");
   const [includeAsignadas, setIncludeAsignadas] = useState(false);
   const [skipped, setSkipped] = useState<string[]>([]);
-  const [override, setOverride] = useState<string | null>(null);
+  const [override, setOverride] = useState<string | null>(initialObs);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [accionDraft, setAccionDraft] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
@@ -341,6 +342,7 @@ export function ReviewBoard() {
           </p>
         </div>
         <div className="flex items-center gap-2 text-[11.5px] text-[#8A8A98]">
+          <Link href="/entrenamiento/arqueros" className="chip">Videoteca por arquero</Link>
           Revisa: <b className="text-[#ededf2]">{name}</b>
           <button
             className="chip"
