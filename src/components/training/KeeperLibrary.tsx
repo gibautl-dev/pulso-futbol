@@ -6,6 +6,7 @@ import { byCameraTime, cameraLabel, currentDecisions, fmtTime, KEEPER_ORDER } fr
 import { A_CONFIRMAR, currentAnnotations, metodologiaDe, tecnicaLabel, type Metodologia } from "@/lib/training/metodologia";
 import type { FinalKeeper, Keeper, KeeperLetter, ObservationWithUrls, TrainingState, Validation } from "@/lib/training/types";
 import { MetodologiaPanel } from "./MetodologiaPanel";
+import { ShareDialog } from "./ShareDialog";
 
 type KeeperFilter = "todos" | KeeperLetter;
 type View = "validadas" | "descartadas";
@@ -51,6 +52,7 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
   const [view, setView] = useState<View>("validadas");
   const [selectedId, setSelectedId] = useState<string | null>(initialClip);
   const [slow, setSlow] = useState(false);
+  const [shareFor, setShareFor] = useState<KeeperLetter | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const playerRef = useRef<HTMLDivElement | null>(null);
 
@@ -169,6 +171,7 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
 
   return (
     <>
+      {shareFor && <ShareDialog letter={shareFor} name={keepers.get(shareFor)?.name ?? shareFor} onClose={() => setShareFor(null)} />}
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-[21px] font-bold tracking-tight">Videoteca por arquero</h1>
@@ -201,9 +204,9 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
           const k = keepers.get(L);
           const on = keeper === L && view === "validadas";
           return (
+            <div key={L} className="relative">
             <button
-              key={L}
-              className="card overflow-hidden text-left hover:border-[#c8ff3e] transition"
+              className="card overflow-hidden text-left hover:border-[#c8ff3e] transition w-full"
               style={on ? { borderColor: "var(--lime)", boxShadow: "0 0 0 1px var(--lime)" } : undefined}
               onClick={() => pickKeeper(L)}
               aria-pressed={on}
@@ -222,6 +225,15 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
                 </div>
               </div>
             </button>
+            <button
+              className="chip absolute right-1.5 bottom-1.5 !py-0.5 !px-2 text-[10.5px]"
+              onClick={() => setShareFor(L)}
+              title={"Compartir un link con " + (k?.name ?? L)}
+              data-testid={"share-btn-" + L}
+            >
+              Compartir
+            </button>
+            </div>
           );
         })}
       </div>

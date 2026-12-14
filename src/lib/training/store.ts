@@ -20,7 +20,7 @@ function env(name: string): string {
   return (process.env[name] ?? "").trim();
 }
 
-async function sb(pathname: string, init: RequestInit = {}): Promise<Response> {
+export async function sb(pathname: string, init: RequestInit = {}): Promise<Response> {
   const url = env("SUPABASE_URL").replace(/\/$/, "");
   const key = env("SUPABASE_SERVICE_KEY");
   const headers: Record<string, string> = {

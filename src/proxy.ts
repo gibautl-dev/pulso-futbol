@@ -19,8 +19,13 @@ function passwordFromHeader(header: string | null): string | null {
   }
 }
 
+// Única excepción pública: el link de un arquero y su API. La llave es el token del link (hash en la base,
+// con vencimiento y revocación); el resto de la app sigue detrás de la contraseña de la demo.
+const PUBLIC_SHARE = /^\/(api\/)?arquero\/[A-Za-z0-9_-]{1,64}\/?$/;
+
 export function proxy(req: NextRequest) {
   const p = req.nextUrl.pathname;
+  if (PUBLIC_SHARE.test(p)) return NextResponse.next();
   const isTraining = p === "/entrenamiento" || p.startsWith("/entrenamiento/") || p.startsWith("/api/entrenamiento");
 
   // Entrenamiento nunca se sirve sin contraseña y acceso privado configurados.
