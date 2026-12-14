@@ -9,7 +9,7 @@ export const ARG_SET_PIECE_ID = "team-arg-pelota-parada";
 export const argSetPieceEntity: Player = {
   id: ARG_SET_PIECE_ID,
   shirtNumber: 10,
-  displayName: "Argentina · pelota parada a favor",
+  displayName: "Argentina · ABP ofensivo",
   role: "equipo",
   positionLabel: "Pelota parada ofensiva",
   sampleClub: "Selección Argentina",
@@ -33,7 +33,7 @@ export const argBeninMatch: Match = {
   durationSeconds: 16,
   source: "real",
   notes:
-    "Amistoso internacional en el Monumental (según la gráfica de la transmisión). 9 clips reales verificados en imagen: 1 de Dibu Martínez (#23) y 8 de pelota parada a favor (2 son repeticiones). Conteos de clips etiquetados en 1 partido; no son totales ni promedios.",
+    "Amistoso internacional en el Monumental (según la gráfica de la transmisión). 9 clips reales verificados en imagen: 1 de Dibu Martínez (#23) y 8 de ABP ofensivo (2 son repeticiones). Conteos de clips etiquetados en 1 partido; no son totales ni promedios.",
 };
 
 type RealEvent = EventClip & {

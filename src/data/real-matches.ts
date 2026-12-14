@@ -29,7 +29,7 @@ export const REAL_BLOCKS: RealMatchBlock[] = [
     events: argBeninEvents,
     short: "Argentina 3-0 Benín",
     heading: "Argentina 3-0 Benín (6 oct 2026)",
-    subheading: "Amistoso internacional · Dibu Martínez (#23) + pelota parada a favor · 9 clips verificados en imagen",
+    subheading: "Amistoso internacional · Dibu Martínez (#23) + ABP ofensivo · 9 clips verificados en imagen",
     notice: ARG_BENIN_NOTICE,
   },
   {
@@ -70,7 +70,7 @@ export const REAL_PROFILES: Record<string, RealProfile> = {
     ],
   },
   [ARG_SET_PIECE_ID]: {
-    headline: "Argentina · pelota parada a favor",
+    headline: "Argentina · ABP ofensivo",
     sub: "Entidad de equipo, no un jugador · ejecutantes identificados en cada clip (Messi #10, #8)",
     blocks: [
       {

@@ -87,7 +87,7 @@ function detectActions(q: string): ActionKey[] {
   if (found.length === 0 && /\bsalidas?\b/.test(q)) found.push("salida_aerea", "salida_pies");
   if (found.length === 0 && /\btiros? libres?\b/.test(q)) found.push("tiro_libre_lateral", "tiro_libre_frontal");
   if (found.length === 0 && /\bfaltas?\b/.test(q)) found.push("tiro_libre_lateral", "tiro_libre_frontal");
-  if (found.length === 0 && /\bremates?\b/.test(q)) found.push("atajada_primer_palo", "atajada_mano_cambiada");
+  if (/\bremates?\b/.test(q)) for (const k of ["atajada_primer_palo", "atajada_mano_cambiada"] as ActionKey[]) if (!found.includes(k)) found.push(k);
   // ABP ofensivo / defensivo (vocabulario del Departamento de Arqueros/as)
   if (/\babp ofensiv/.test(q)) return [...new Set([...found, ...actionsForGroup("pelota_parada").filter((a) => a.startsWith("corner_favor"))])];
   if (/\babp defensiv/.test(q)) {
