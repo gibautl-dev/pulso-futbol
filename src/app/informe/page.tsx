@@ -63,7 +63,7 @@ export default async function InformePage({ searchParams }: { searchParams: Prom
         {filas.map((f) => {
           const n = f.acciones.length;
           return (
-            <div key={f.id} className="card p-3.5 flex flex-col gap-2">
+            <div key={f.id} className="card p-3.5 flex flex-col gap-2 min-w-0 overflow-hidden">
               <div className="flex items-baseline justify-between gap-2">
                 <b className="text-[13.5px] leading-tight">{f.label}</b>
                 <span className="text-[11px] text-[#8A8A98] tabular-nums">Acciones / {n}</span>
@@ -86,14 +86,14 @@ export default async function InformePage({ searchParams }: { searchParams: Prom
                       </span>
                     ))}
                   </div>
-                  <ul className="grid gap-1">
+                  <ul className="grid gap-1 min-w-0">
                     {f.acciones.map(({ ev, ef }) => {
                       const e = EFICIENCIA.find((x) => x.id === ef)!;
                       return (
-                        <li key={ev.id}>
+                        <li key={ev.id} className="min-w-0">
                           <Link href={"/player?id=" + ev.id} className="flex items-center gap-2 text-[11.5px] rounded-md px-2 py-1 bg-[#121218] border border-[#24242E] hover:border-[#C8FF3E]">
                             <span className="w-2 h-2 rounded-full flex-none" style={{ background: e.color }} />
-                            <span className="truncate flex-1">
+                            <span className="truncate flex-1 min-w-0">
                               {ev.title} · <span className="text-[#8A8A98]">{actionLabelFor(ev)}</span>
                             </span>
                             <span className="text-[10.5px] text-[#8A8A98] tabular-nums flex-none">
