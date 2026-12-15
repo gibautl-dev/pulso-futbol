@@ -19,7 +19,11 @@ export function bloqueLabel(id: string | null | undefined): string {
 }
 
 /** Árbol técnico (aspectos técnicos: defensivo, transición, ofensivo). */
-export const TECNICAS: { id: string; label: string; variantes: string[] }[] = [
+/**
+ * Técnicas y trabajos asignables. `bloques`: si está, la opción se ofrece solo con esos bloques elegidos;
+ * si no está, es una técnica del árbol técnico y se ofrece con cualquier bloque (comportamiento de siempre).
+ */
+export const TECNICAS: { id: string; label: string; variantes: string[]; bloques?: BloqueId[] }[] = [
   { id: "posicion_corporal", label: "Posición corporal", variantes: ["inicial", "perfil", "achique", "cruz", "cruz pierna estirada", "cuerpo estirado"] },
   { id: "recepcion_toma", label: "Recepción (toma)", variantes: ["baja", "media baja", "media alta", "alta", "con arrojo", "con caída"] },
   { id: "recepcion_control", label: "Recepción (control)", variantes: ["cara interna", "cara externa", "planta", "amortiguación"] },
@@ -33,7 +37,22 @@ export const TECNICAS: { id: string; label: string; variantes: string[] }[] = [
   { id: "desplazamiento", label: "Desplazamiento / paso de ajuste", variantes: ["frontal", "lateral", "cruzado", "dorsal", "paso de ajuste"] },
   { id: "juego_pies", label: "Juego con los pies (pase)", variantes: ["corto", "medio", "largo", "de primera", "con presión"] },
   { id: "saque", label: "Saque", variantes: ["volea", "de mano bajo", "de mano medio", "de mano alto", "de meta"] },
+  // Trabajos del bloque Físico (se suman; no reemplazan ninguna técnica).
+  { id: "velocidad_gestual", label: "Velocidad gestual", variantes: [], bloques: ["fisico"] },
+  { id: "coordinacion", label: "Coordinación", variantes: [], bloques: ["fisico"] },
 ];
+
+/** Técnicas del árbol técnico (las de siempre, sin bloque propio). */
+export const TECNICAS_GENERALES = TECNICAS.filter((t) => !t.bloques);
+/** Trabajos propios de un bloque (hoy: bloque Físico). */
+export function trabajosDeBloque(bloque: string | null | undefined) {
+  return TECNICAS.filter((t) => !!t.bloques && !!bloque && (t.bloques as string[]).includes(bloque));
+}
+/** ¿La opción se puede elegir con este bloque? */
+export function tecnicaPermitida(id: string | null | undefined, bloque: string | null | undefined): boolean {
+  const t = TECNICAS.find((x) => x.id === id);
+  return !t || !t.bloques || (!!bloque && (t.bloques as string[]).includes(bloque));
+}
 export function tecnicaLabel(id: string | null | undefined): string {
   return TECNICAS.find((t) => t.id === id)?.label ?? "Sin técnica";
 }

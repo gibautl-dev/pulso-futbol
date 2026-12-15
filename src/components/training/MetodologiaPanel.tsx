@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { APRENDIZAJE, A_CONFIRMAR, BLOQUES, RESTRICCIONES, TECNICAS, bloqueLabel, sugerir, tecnicaLabel, type Metodologia } from "@/lib/training/metodologia";
+import { APRENDIZAJE, A_CONFIRMAR, BLOQUES, RESTRICCIONES, TECNICAS, TECNICAS_GENERALES, bloqueLabel, sugerir, tecnicaLabel, trabajosDeBloque, type Metodologia } from "@/lib/training/metodologia";
 import type { Observation } from "@/lib/training/types";
 
 const NAME_KEY = "pf_entrenamiento_revisor";
@@ -32,6 +32,17 @@ export function MetodologiaPanel({ o, met, onSaved }: { o: Observation; met: Met
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const variantes = TECNICAS.find((t) => t.id === tecnica)?.variantes ?? [];
+  // Trabajos propios del bloque elegido (bloque Físico: Velocidad gestual, Coordinación).
+  const trabajos = trabajosDeBloque(bloque);
+  const tecnicaObj = TECNICAS.find((t) => t.id === tecnica);
+  // Si se cambia el bloque y la opción elegida es propia de otro bloque, se limpia.
+  function cambiarBloque(b: string) {
+    setBloque(b);
+    if (tecnicaObj?.bloques && !(tecnicaObj.bloques as string[]).includes(b)) {
+      setTecnica("");
+      setVariante("");
+    }
+  }
 
   async function save() {
     if (!name.trim()) {
@@ -103,7 +114,7 @@ export function MetodologiaPanel({ o, met, onSaved }: { o: Observation; met: Met
         <div className="grid gap-2 mt-1 text-[12px]">
           <label className="grid gap-0.5">
             <span className="text-[10.5px] text-[#8A8A98]">Bloque</span>
-            <select className="pf-select" value={bloque} onChange={(e) => setBloque(e.target.value)}>
+            <select className="pf-select" value={bloque} onChange={(e) => cambiarBloque(e.target.value)} data-testid="met-bloque">
               <option value="">—</option>
               {BLOQUES.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -112,9 +123,12 @@ export function MetodologiaPanel({ o, met, onSaved }: { o: Observation; met: Met
               ))}
             </select>
           </label>
+          {bloque !== "fisico" && (
+            <p className="text-[10.5px] text-[#6e6e7c]">Para asignar un trabajo del bloque Físico (Velocidad gestual, Coordinación), elegí primero el bloque <b>Físico</b>.</p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-0.5">
-              <span className="text-[10.5px] text-[#8A8A98]">Técnica</span>
+              <span className="text-[10.5px] text-[#8A8A98]">Técnica o trabajo</span>
               <select
                 className="pf-select"
                 value={tecnica}
@@ -122,13 +136,27 @@ export function MetodologiaPanel({ o, met, onSaved }: { o: Observation; met: Met
                   setTecnica(e.target.value);
                   setVariante("");
                 }}
+                data-testid="met-tecnica"
               >
                 <option value="">—</option>
-                {TECNICAS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
+                <optgroup label="Técnicas">
+                  {TECNICAS_GENERALES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </optgroup>
+                {trabajos.length > 0 && (
+                  <optgroup label={"Trabajos del bloque " + bloqueLabel(bloque)}>
+                    {trabajos.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {/* valor vigente propio de otro bloque (no debería pasar): se muestra igual para no perderlo */}
+                {tecnicaObj?.bloques && !trabajos.some((t) => t.id === tecnica) && <option value={tecnicaObj.id}>{tecnicaObj.label}</option>}
               </select>
             </label>
             <label className="grid gap-0.5">

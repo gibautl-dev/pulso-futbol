@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { NO_STORE, trainingGuard } from "@/lib/training/guard";
-import { APRENDIZAJE, BLOQUES, RESTRICCIONES, TECNICAS } from "@/lib/training/metodologia";
+import { APRENDIZAJE, BLOQUES, RESTRICCIONES, TECNICAS, bloqueLabel, tecnicaPermitida } from "@/lib/training/metodologia";
 import { insertAnnotation, listKeeperActions } from "@/lib/training/store";
 import type { NewAnnotationInput } from "@/lib/training/types";
 
@@ -29,6 +29,10 @@ export async function POST(req: Request) {
   if (bloque && !BLOQUES.some((x) => x.id === bloque)) return NextResponse.json({ error: "Bloque inválido." }, { status: 400 });
   const tecnica = txt(b.tecnica, 40);
   if (tecnica && !TECNICAS.some((x) => x.id === tecnica)) return NextResponse.json({ error: "Técnica inválida." }, { status: 400 });
+  if (tecnica && !tecnicaPermitida(tecnica, bloque)) {
+    const t = TECNICAS.find((x) => x.id === tecnica)!;
+    return NextResponse.json({ error: "«" + t.label + "» es un trabajo del bloque " + (t.bloques ?? []).map(bloqueLabel).join(" / ") + ": elegí ese bloque." }, { status: 400 });
+  }
   const ap = txt(b.hubo_aprendizaje, 20);
   if (ap && !APRENDIZAJE.some((x) => x.id === ap)) return NextResponse.json({ error: "Valor de ¿hubo aprendizaje? inválido." }, { status: 400 });
   const restricciones = Array.isArray(b.restricciones) ? (b.restricciones as unknown[]).filter((r): r is string => typeof r === "string" && RESTRICCIONES.includes(r)) : [];
