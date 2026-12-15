@@ -13,6 +13,24 @@ interface ShareInfo {
   expires_at: string;
   last_viewed_at: string | null;
   view_count: number;
+  filter_type: "todos" | "bloque" | "tecnica" | "accion";
+  filter_value: string | null;
+}
+interface Opt {
+  value: string;
+  n: number;
+}
+interface Options {
+  total: number;
+  bloques: Opt[];
+  tecnicas: Opt[];
+  acciones: Opt[];
+}
+type FType = "todos" | "bloque" | "tecnica" | "accion";
+const TYPE_LABEL: Record<FType, string> = { todos: "Todos", bloque: "Bloque", tecnica: "Técnica", accion: "Acción" };
+
+export function filterLabel(t: FType, v: string | null): string {
+  return t === "todos" ? "Todos" : TYPE_LABEL[t] + " " + (v ?? "");
 }
 
 function fmt(iso: string): string {
@@ -30,13 +48,17 @@ export function ShareDialog({ letter, name, onClose }: { letter: KeeperLetter; n
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [options, setOptions] = useState<Options | null>(null);
+  const [ftype, setFtype] = useState<FType>("todos");
+  const [fvalue, setFvalue] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/entrenamiento/share?keeper=" + letter, { cache: "no-store" });
+      const res = await fetch("/api/entrenamiento/share?options=1&keeper=" + letter, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || "Error " + res.status);
       setShares(json.shares as ShareInfo[]);
+      if (json.options) setOptions(json.options as Options);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     }
@@ -52,6 +74,10 @@ export function ShareDialog({ letter, name, onClose }: { letter: KeeperLetter; n
       setMsg("Poné tu nombre para dejar registro de quién crea el link.");
       return;
     }
+    if (ftype !== "todos" && !fvalue) {
+      setMsg("Elegí qué incluir en el link.");
+      return;
+    }
     setBusy(true);
     setMsg(null);
     setCopied(false);
@@ -60,7 +86,7 @@ export function ShareDialog({ letter, name, onClose }: { letter: KeeperLetter; n
       const res = await fetch("/api/entrenamiento/share", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ keeper: letter, created_by: by.trim() }),
+        body: JSON.stringify({ keeper: letter, created_by: by.trim(), filter_type: ftype, filter_value: ftype === "todos" ? null : fvalue }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || "Error " + res.status);
@@ -100,6 +126,9 @@ export function ShareDialog({ letter, name, onClose }: { letter: KeeperLetter; n
     }
   }
 
+  const list = options ? (ftype === "bloque" ? options.bloques : ftype === "tecnica" ? options.tecnicas : ftype === "accion" ? options.acciones : []) : [];
+  const willInclude = !options ? null : ftype === "todos" ? options.total : fvalue ? list.find((o) => o.value === fvalue)?.n ?? 0 : null;
+
   const wa = fresh
     ? "https://wa.me/?text=" + encodeURIComponent("Hola " + name + ", acá están tus ejercicios de entrenamiento con video (link privado, vence el " + new Date(fresh.expires).toLocaleDateString("es-AR", { timeZone: "America/Buenos_Aires" }) + "): " + fresh.url)
     : "#";
@@ -121,7 +150,38 @@ export function ShareDialog({ letter, name, onClose }: { letter: KeeperLetter; n
           Tu nombre (queda registrado)
           <input value={by} onChange={(e) => setBy(e.target.value)} maxLength={60} placeholder="Ej.: Martín" className="bg-[#0e0e12] border border-[#2a2a35] rounded-md px-2.5 py-2 text-[13px] text-[#ededf2]" />
         </label>
-        <button className="cta justify-center" disabled={busy} onClick={create} data-testid="share-create">
+        <div className="grid gap-1.5" data-testid="share-filter">
+          <div className="text-[11px] text-[#8A8A98]">Qué clips incluye el link</div>
+          <div className="flex gap-1.5 flex-wrap">
+            {(Object.keys(TYPE_LABEL) as FType[]).map((t) => (
+              <button
+                key={t}
+                className={"chip" + (ftype === t ? " on" : "")}
+                onClick={() => {
+                  setFtype(t);
+                  setFvalue("");
+                }}
+                data-testid={"share-ftype-" + t}
+              >
+                {TYPE_LABEL[t]}
+              </button>
+            ))}
+          </div>
+          {ftype !== "todos" && (
+            <select value={fvalue} onChange={(e) => setFvalue(e.target.value)} className="bg-[#0e0e12] border border-[#2a2a35] rounded-md px-2.5 py-2 text-[13px] text-[#ededf2]" data-testid="share-fvalue">
+              <option value="">{options ? "Elegí " + (ftype === "accion" ? "una acción" : ftype === "bloque" ? "un bloque" : "una técnica") + "…" : "Cargando…"}</option>
+              {(options ? (ftype === "bloque" ? options.bloques : ftype === "tecnica" ? options.tecnicas : options.acciones) : []).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.value} ({o.n} {o.n === 1 ? "clip" : "clips"})
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="text-[12px] text-[#c9c3ff]" data-testid="share-count">
+            {options ? (willInclude === null ? "Elegí un valor para ver cuántos clips incluye." : "Este link incluirá " + willInclude + " " + (willInclude === 1 ? "clip" : "clips") + " de " + options.total + ".") : "Calculando…"}
+          </div>
+        </div>
+        <button className="cta justify-center" disabled={busy || !options} onClick={create} data-testid="share-create">
           {busy ? "Un momento…" : "Generar link nuevo"}
         </button>
 
@@ -151,6 +211,7 @@ export function ShareDialog({ letter, name, onClose }: { letter: KeeperLetter; n
                 <li key={s.id} className="border border-[#24242e] rounded-md p-2.5 flex items-center gap-2 flex-wrap text-[11.5px]">
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold tabular-nums">…/arquero/{s.prefix ?? "·····"}… <span className="font-normal text-[#8A8A98]">· creado por {s.created_by}</span></div>
+                    <div><span className="st lav" data-testid="share-filter-label">{filterLabel(s.filter_type, s.filter_value)}</span></div>
                     <div className="text-[#8A8A98]">Creado {fmt(s.created_at)} · vence {fmt(s.expires_at)}</div>
                     <div className="text-[#8A8A98]">{s.view_count} {s.view_count === 1 ? "apertura" : "aperturas"}{s.last_viewed_at ? " · última " + fmt(s.last_viewed_at) : ""}</div>
                   </div>

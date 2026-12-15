@@ -23,7 +23,12 @@ export interface ShareRow {
   revoked_at: string | null;
   last_viewed_at: string | null;
   view_count: number;
+  filter_type: FilterType;
+  filter_value: string | null;
 }
+
+export type FilterType = "todos" | "bloque" | "tecnica" | "accion";
+export const FILTER_TYPES: FilterType[] = ["todos", "bloque", "tecnica", "accion"];
 
 /** Lo que ve el cuerpo técnico en la lista (nunca incluye el hash). */
 export interface ShareInfo {
@@ -35,6 +40,8 @@ export interface ShareInfo {
   expires_at: string;
   last_viewed_at: string | null;
   view_count: number;
+  filter_type: FilterType;
+  filter_value: string | null;
 }
 
 export function hashToken(token: string): string {
@@ -53,6 +60,8 @@ function info(r: ShareRow): ShareInfo {
     expires_at: r.expires_at,
     last_viewed_at: r.last_viewed_at,
     view_count: r.view_count,
+    filter_type: r.filter_type ?? "todos",
+    filter_value: r.filter_value ?? null,
   };
 }
 
@@ -64,7 +73,17 @@ export async function listActiveShares(keeper: KeeperLetter): Promise<ShareInfo[
   return ((await res.json()) as ShareRow[]).map(info);
 }
 
-export async function createShare(keeper: KeeperLetter, createdBy: string): Promise<{ token: string; share: ShareInfo } | { error: string }> {
+export async function createShare(
+  keeper: KeeperLetter,
+  createdBy: string,
+  filter: { type: FilterType; value: string | null } = { type: "todos", value: null },
+): Promise<{ token: string; share: ShareInfo } | { error: string }> {
+  if (filter.type !== "todos") {
+    // el valor tiene que existir de verdad entre los clips vigentes de este arquero
+    const opts = await filterOptions(keeper);
+    const list = filter.type === "bloque" ? opts.bloques : filter.type === "tecnica" ? opts.tecnicas : opts.acciones;
+    if (!list.some((o) => o.value === filter.value)) return { error: "Ese filtro no coincide con ningún clip de este arquero." };
+  }
   const active = await listActiveShares(keeper);
   if (active.length >= MAX_ACTIVE_PER_KEEPER) return { error: "Ya hay " + MAX_ACTIVE_PER_KEEPER + " links activos para este arquero. Revocá alguno antes de crear otro." };
   const token = randomBytes(32).toString("base64url"); // 43 caracteres, 256 bits
@@ -72,7 +91,7 @@ export async function createShare(keeper: KeeperLetter, createdBy: string): Prom
   const res = await sb("/rest/v1/training_share_links?select=*", {
     method: "POST",
     headers: { Prefer: "return=representation" },
-    body: JSON.stringify([{ keeper, token_hash: hashToken(token), token_prefix: token.slice(0, 5), created_by: createdBy, expires_at: expires }]),
+    body: JSON.stringify([{ keeper, token_hash: hashToken(token), token_prefix: token.slice(0, 5), created_by: createdBy, expires_at: expires, filter_type: filter.type, filter_value: filter.type === "todos" ? null : filter.value }]),
   });
   const row = ((await res.json()) as ShareRow[])[0];
   return { token, share: info(row) };
@@ -130,22 +149,35 @@ export interface PublicKeeperData {
   linkVenceEl: string;
   /** epoch ms en que vencen las URLs firmadas de los clips */
   urlsVencenEn: number;
+  /** null = todos los clips del arquero */
+  filtro: { tipo: Exclude<FilterType, "todos">; valor: string } | null;
   clips: PublicClip[];
 }
+
+export interface FilterOption {
+  value: string;
+  n: number;
+}
+export interface FilterOptions {
+  total: number;
+  bloques: FilterOption[];
+  tecnicas: FilterOption[];
+  acciones: FilterOption[];
+}
+
+type ClipWithPaths = PublicClip & { clip_path: string | null; thumb_path: string | null };
 
 /**
  * Solo acciones del arquero, con decisión vigente (no deshecha) a su nombre.
  * Sin descartadas, sin otros arqueros, sin nombres de validadores ni datos de la revisión.
+ * Bloque y técnica: valor efectivo (el del CT y, si no hay, el sugerido). Acción: la corregida o, si no, la original.
  */
-export async function loadPublicKeeperData(row: ShareRow): Promise<PublicKeeperData> {
+async function keeperClips(keeper: KeeperLetter): Promise<{ nombre: string; clips: ClipWithPaths[] }> {
   const [allObs, keepers, validations, annotations] = await Promise.all([listObservations(), listKeepers(), listValidations(), listAnnotations()]);
   const decided = currentDecisions(validations);
   const anns = currentAnnotations(annotations);
-  const mine = allObs
-    .filter((o) => o.es_accion_arquero !== false && decided.get(o.id)?.final_keeper === row.keeper)
-    .sort(byCameraTime);
-  const urls = await signPaths(mine.flatMap((o) => [o.clip_path ?? "", o.thumb_path ?? ""]));
-  const clips: PublicClip[] = mine.map((o) => {
+  const mine = allObs.filter((o) => o.es_accion_arquero !== false && decided.get(o.id)?.final_keeper === keeper).sort(byCameraTime);
+  const clips: ClipWithPaths[] = mine.map((o) => {
     const v = decided.get(o.id)!;
     const met = metodologiaDe(o, anns.get(o.id));
     const corr = (v.accion_corregida ?? "").trim();
@@ -162,15 +194,56 @@ export async function loadPublicKeeperData(row: ShareRow): Promise<PublicKeeperD
       restricciones: met.restricciones,
       confirmado: met.confirmado,
       lado: o.is_simultaneous ? o.side : null,
-      clip_url: o.clip_path ? urls[o.clip_path] ?? null : null,
-      thumb_url: o.thumb_path ? urls[o.thumb_path] ?? null : null,
+      clip_url: null,
+      thumb_url: null,
+      clip_path: o.clip_path,
+      thumb_path: o.thumb_path,
     };
   });
+  return { nombre: keepers.find((k) => k.letter === keeper)?.name ?? "Arquero", clips };
+}
+
+function matches(c: PublicClip, type: FilterType, value: string | null): boolean {
+  if (type === "todos") return true;
+  if (type === "bloque") return c.bloque === value;
+  if (type === "tecnica") return c.tecnica === value;
+  return c.descripcion === value;
+}
+
+function tally(vals: string[]): FilterOption[] {
+  const m = new Map<string, number>();
+  for (const v of vals) if (v) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m.entries()].map(([value, n]) => ({ value, n })).sort((a, b) => b.n - a.n || a.value.localeCompare(b.value, "es"));
+}
+
+/** Opciones de filtro (valores reales de este arquero, con su conteo de clips). */
+export async function filterOptions(keeper: KeeperLetter): Promise<FilterOptions> {
+  const { clips } = await keeperClips(keeper);
   return {
-    nombre: keepers.find((k) => k.letter === row.keeper)?.name ?? "Arquero",
+    total: clips.length,
+    bloques: tally(clips.map((c) => c.bloque)),
+    tecnicas: tally(clips.map((c) => c.tecnica)),
+    acciones: tally(clips.map((c) => c.descripcion)),
+  };
+}
+
+/** El filtro del link se aplica acá, en el servidor, ANTES de firmar: nunca salen clips fuera del filtro. */
+export async function loadPublicKeeperData(row: ShareRow): Promise<PublicKeeperData> {
+  const { nombre, clips: all } = await keeperClips(row.keeper);
+  const type = row.filter_type ?? "todos";
+  const kept = all.filter((c) => matches(c, type, row.filter_value));
+  const urls = await signPaths(kept.flatMap((c) => [c.clip_path ?? "", c.thumb_path ?? ""]));
+  const clips: PublicClip[] = kept.map(({ clip_path, thumb_path, ...c }) => ({
+    ...c,
+    clip_url: clip_path ? urls[clip_path] ?? null : null,
+    thumb_url: thumb_path ? urls[thumb_path] ?? null : null,
+  }));
+  return {
+    nombre,
     total: clips.length,
     linkVenceEl: row.expires_at,
     urlsVencenEn: Date.now() + (SIGNED_URL_TTL_S - 120) * 1000,
+    filtro: type === "todos" ? null : { tipo: type, valor: row.filter_value ?? "" },
     clips,
   };
 }

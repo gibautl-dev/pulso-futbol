@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { NO_STORE, trainingGuard } from "@/lib/training/guard";
-import { createShare, listActiveShares, PUBLIC_BASE_URL, revokeShare } from "@/lib/training/share";
+import { createShare, filterOptions, FILTER_TYPES, listActiveShares, PUBLIC_BASE_URL, revokeShare, type FilterType } from "@/lib/training/share";
 import { isFinalKeeper } from "@/lib/training/logic";
 import type { KeeperLetter } from "@/lib/training/types";
 
@@ -23,7 +23,10 @@ export async function GET(req: Request) {
   const k = letter(new URL(req.url).searchParams.get("keeper"));
   if (!k) return NextResponse.json({ error: "Arquero inválido." }, { status: 400 });
   try {
-    return NextResponse.json({ shares: await listActiveShares(k), base: baseUrl(req) }, { headers: NO_STORE });
+    // ?options=1 también devuelve los valores reales de filtro de este arquero, con su conteo de clips
+    const withOptions = new URL(req.url).searchParams.get("options") === "1";
+    const [shares, options] = await Promise.all([listActiveShares(k), withOptions ? filterOptions(k) : Promise.resolve(undefined)]);
+    return NextResponse.json({ shares, base: baseUrl(req), ...(options ? { options } : {}) }, { headers: NO_STORE });
   } catch (e) {
     console.error("entrenamiento/share GET", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "No se pudieron cargar los links." }, { status: 502, headers: NO_STORE });
@@ -34,7 +37,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const blocked = trainingGuard();
   if (blocked) return blocked;
-  let body: { keeper?: unknown; created_by?: unknown };
+  let body: { keeper?: unknown; created_by?: unknown; filter_type?: unknown; filter_value?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -44,8 +47,12 @@ export async function POST(req: Request) {
   const by = typeof body.created_by === "string" ? body.created_by.trim().slice(0, 60) : "";
   if (!k) return NextResponse.json({ error: "Arquero inválido." }, { status: 400 });
   if (!by) return NextResponse.json({ error: "Poné tu nombre para dejar registro de quién crea el link." }, { status: 400 });
+  const ft = (body.filter_type ?? "todos") as FilterType;
+  if (!FILTER_TYPES.includes(ft)) return NextResponse.json({ error: "Filtro inválido." }, { status: 400 });
+  const fv = typeof body.filter_value === "string" ? body.filter_value.trim().slice(0, 200) : "";
+  if (ft !== "todos" && !fv) return NextResponse.json({ error: "Elegí el valor del filtro." }, { status: 400 });
   try {
-    const r = await createShare(k, by);
+    const r = await createShare(k, by, { type: ft, value: ft === "todos" ? null : fv });
     if ("error" in r) return NextResponse.json({ error: r.error }, { status: 409, headers: NO_STORE });
     return NextResponse.json({ share: r.share, url: baseUrl(req) + "/arquero/" + r.token }, { status: 201, headers: NO_STORE });
   } catch (e) {

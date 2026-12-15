@@ -24,6 +24,7 @@ interface Data {
   total: number;
   linkVenceEl: string;
   urlsVencenEn: number;
+  filtro: { tipo: "bloque" | "tecnica" | "accion"; valor: string } | null;
   clips: Clip[];
 }
 
@@ -138,6 +139,11 @@ export function SharedKeeperView({ token }: { token: string }) {
         <div className="text-[11px] uppercase tracking-wider text-[#8A8A98]">Tus ejercicios de entrenamiento</div>
         <h1 className="text-[28px] sm:text-[34px] font-extrabold tracking-tight leading-tight" data-testid="share-name">{data.nombre}</h1>
         <div className="flex gap-2 mt-2 flex-wrap items-center">
+          {data.filtro && (
+            <span className="st lav" data-testid="share-filtro">
+              {({ bloque: "Bloque", tecnica: "Técnica", accion: "Acción" } as const)[data.filtro.tipo]}: {data.filtro.valor}
+            </span>
+          )}
           <span className="st lime">{data.total} {data.total === 1 ? "clip" : "clips"}</span>
           <span className="text-[11.5px] text-[#8A8A98]">Link activo hasta el {fmtDate(data.linkVenceEl)}</span>
         </div>
@@ -152,7 +158,7 @@ export function SharedKeeperView({ token }: { token: string }) {
         <div className="card p-5 mt-5 text-[13px] text-[#a9a9b6]">Todavía no hay ejercicios clasificados a tu nombre. Volvé a abrir este link más adelante.</div>
       ) : (
         <>
-          <nav className="-mx-4 px-4 mt-5 flex gap-2 overflow-x-auto pb-1" aria-label="Filtrar por técnica">
+          <nav className={"-mx-4 px-4 mt-5 gap-2 overflow-x-auto pb-1 " + (tecnicas.length < 2 ? "hidden" : "flex")} aria-label="Filtrar por técnica">
             <button className={"chip shrink-0" + (tecnica === "todas" ? " on" : "")} onClick={() => setTecnica("todas")}>
               Todas ({clips.length})
             </button>
