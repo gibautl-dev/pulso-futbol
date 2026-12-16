@@ -69,3 +69,12 @@ export function IconEntrenamiento() {
     </svg>
   );
 }
+export function IconPelotaParada() {
+  return (
+    <svg viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5l3.2 2.3-1.2 3.8h-4l-1.2-3.8z" />
+      <path d="M4 4v6M4 4h4" />
+    </svg>
+  );
+}
