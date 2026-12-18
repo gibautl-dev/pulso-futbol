@@ -1,52 +1,35 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
-export const PILOT_STATUSES = ["pendiente", "validada", "corregir", "descartar"] as const;
-export type PilotStatus = (typeof PILOT_STATUSES)[number];
+import {
+  inferScope,
+  PILOT_PHASES,
+  PILOT_SCOPES,
+  PILOT_STATUSES,
+  PILOT_TIPOS,
+  type PilotEvent,
+  type PilotMatch,
+  type PilotPhase,
+  type PilotScope,
+  type PilotSeriesRow,
+  type PilotStatus,
+  type PilotTipo,
+} from "./piloto-domain";
 
-export const PILOT_PHASES = ["ataque", "defensa"] as const;
-export type PilotPhase = (typeof PILOT_PHASES)[number];
-
-export const PILOT_TIPOS = ["Córner", "Tiro libre", "Penal", "Lateral"] as const;
-export type PilotTipo = (typeof PILOT_TIPOS)[number];
-
-export interface PilotMatch {
-  match_key: string;
-  nombre: string;
-  equipo_foco: string;
-  rival: string;
-  fuente: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface PilotEvent {
-  event_code: string;
-  match_key: string;
-  partido: string;
-  equipo_foco: string;
-  archivo_origen: string;
-  periodo: "1" | "2";
-  equipo_ejecutante: string;
-  fase: PilotPhase;
-  tipo: PilotTipo;
-  inicio_s: number;
-  referencia_s: number;
-  fin_s: number;
-  /** Offset en segundos dentro del clip recortado (referencia - inicio). */
-  referencia_clip_s: number;
-  /** Punto de salto sugerido: 2 s antes de la ejecución dentro del clip. */
-  salto_clip_s: number;
-  duracion_clip_s: number;
-  titulo: string;
-  clave: string;
-  clip_path: string;
-  estado: PilotStatus;
-  notas: string;
-  revisado_at: string | null;
-  imported_at: string;
-  updated_at: string;
-}
+export {
+  inferScope,
+  PILOT_PHASES,
+  PILOT_SCOPES,
+  PILOT_STATUSES,
+  PILOT_TIPOS,
+  type PilotEvent,
+  type PilotMatch,
+  type PilotPhase,
+  type PilotScope,
+  type PilotSeriesRow,
+  type PilotStatus,
+  type PilotTipo,
+};
 
 export interface PilotDb {
   schema_version: 1;
@@ -68,6 +51,9 @@ export interface RawPilotEvent {
   titulo: string;
   clave?: string;
   clip: string;
+  ambito?: string;
+  prep_s?: string | number;
+  resol_s?: string | number;
 }
 
 export interface ImportSummary {
@@ -164,7 +150,17 @@ async function readLocalDb(): Promise<PilotDb> {
     if (!parsed || !Array.isArray(parsed.matches) || !Array.isArray(parsed.events)) {
       throw new Error("Formato inválido de piloto.json");
     }
-    return parsed;
+    return {
+      ...parsed,
+      matches: parsed.matches.map((m) => ({
+        ...m,
+        ambito: inferScope(m.nombre, m.ambito),
+      })),
+      events: parsed.events.map((e) => ({
+        ...e,
+        ambito: inferScope(e.partido, e.ambito),
+      })),
+    };
   } catch (err: unknown) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
       return {
@@ -200,14 +196,79 @@ export async function resolveClipAbsolutePath(clipRelativePath: string): Promise
   }
 }
 
-export async function listPilotData(): Promise<{ matches: PilotMatch[]; events: PilotEvent[]; backend: "local" | "supabase" }> {
+export function clipThumbObjectName(clipPath: string): string {
+  const base = path.basename(clipPath, ".mp4");
+  return `thumbs/${base}.jpg`;
+}
+
+export async function resolveThumbAbsolutePath(eventCode: string, clipPath: string): Promise<string | null> {
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(eventCode)) return null;
+  const root = path.resolve(pilotSourceDir(), "thumbs");
+  const candidates = [
+    path.resolve(root, `${eventCode}.jpg`),
+    path.resolve(root, `${path.basename(clipPath, ".mp4")}.jpg`),
+  ];
+  for (const full of candidates) {
+    if (!full.startsWith(root + path.sep)) continue;
+    try {
+      const st = await fs.stat(full);
+      if (st.isFile()) return full;
+    } catch {
+      /* probar siguiente */
+    }
+  }
+  return null;
+}
+
+async function readLocalSeries(): Promise<PilotSeriesRow[]> {
+  const p = path.join(pilotSourceDir(), "series.json");
+  try {
+    const raw = JSON.parse(await fs.readFile(/*turbopackIgnore: true*/ p, "utf8")) as Array<{
+      titulo: string;
+      ids: string[];
+      pregunta?: string;
+    }>;
+    if (!Array.isArray(raw)) return [];
+    return raw.map((s, i) => ({
+      series_key: slugifyMatch(s.titulo),
+      orden: i + 1,
+      titulo: String(s.titulo ?? "").trim(),
+      pregunta: String(s.pregunta ?? "").trim(),
+      event_codes: Array.isArray(s.ids) ? s.ids.map((x) => String(x).trim()) : [],
+      ambito: "mixto",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function listPilotDataSafe(): Promise<{
+  matches: PilotMatch[];
+  events: PilotEvent[];
+  series: PilotSeriesRow[];
+  backend: "local" | "supabase";
+}> {
+  try {
+    return await listPilotData();
+  } catch (e) {
+    console.error("listPilotDataSafe", e instanceof Error ? e.message : e);
+    return { matches: [], events: [], series: [], backend: await pilotBackendMode() };
+  }
+}
+
+export async function listPilotData(): Promise<{
+  matches: PilotMatch[];
+  events: PilotEvent[];
+  series: PilotSeriesRow[];
+  backend: "local" | "supabase";
+}> {
   const backend = await pilotBackendMode();
   if (backend === "supabase") {
     const data = await sbListPilotData();
     return { ...data, backend };
   }
-  const db = await readLocalDb();
-  return { matches: db.matches, events: db.events, backend };
+  const [db, series] = await Promise.all([readLocalDb(), readLocalSeries()]);
+  return { matches: db.matches, events: db.events, series, backend };
 }
 
 export async function getPilotEventByCode(eventCode: string): Promise<PilotEvent | null> {
@@ -314,6 +375,7 @@ export async function importPilotRows(parsed: unknown): Promise<ImportSummary> {
       const partido = String(row.partido ?? "").trim();
       const match_key = slugifyMatch(partido);
       const { equipo_foco, rival } = inferFocusAndRival(partido);
+      const ambito = inferScope(partido, row.ambito);
       const existingMatch = matchMap.get(match_key);
       if (!existingMatch) {
         matchMap.set(match_key, {
@@ -321,6 +383,7 @@ export async function importPilotRows(parsed: unknown): Promise<ImportSummary> {
           nombre: partido,
           equipo_foco,
           rival,
+          ambito,
           fuente: "importacion_local",
           created_at: now,
           updated_at: now,
@@ -332,6 +395,7 @@ export async function importPilotRows(parsed: unknown): Promise<ImportSummary> {
           nombre: partido,
           equipo_foco,
           rival,
+          ambito,
           updated_at: now,
         });
       }
@@ -345,10 +409,14 @@ export async function importPilotRows(parsed: unknown): Promise<ImportSummary> {
       const hasReview = Boolean(prev && (prev.estado !== "pendiente" || prev.notas.trim().length > 0));
       if (hasReview) preservedReviews++;
 
+      const prep_s = row.prep_s !== undefined && row.prep_s !== "" ? Number(row.prep_s) : null;
+      const resol_s = row.resol_s !== undefined && row.resol_s !== "" ? Number(row.resol_s) : null;
+
       const nextEvent: PilotEvent = {
         event_code: code,
         match_key,
         partido,
+        ambito,
         equipo_foco,
         archivo_origen: String(row.archivo ?? "").trim(),
         periodo,
@@ -359,6 +427,8 @@ export async function importPilotRows(parsed: unknown): Promise<ImportSummary> {
         referencia_s,
         fin_s,
         ...times,
+        prep_s: Number.isFinite(prep_s) ? prep_s : null,
+        resol_s: Number.isFinite(resol_s) ? resol_s : null,
         titulo: String(row.titulo ?? "").trim(),
         clave: String(row.clave ?? "").trim(),
         clip_path: clipRel,
@@ -444,6 +514,7 @@ interface SbMatchRow {
   nombre: string;
   equipo_foco: string;
   rival: string;
+  ambito?: string | null;
   fuente: string;
   created_at: string;
   updated_at: string;
@@ -460,6 +531,8 @@ interface SbEventRow {
   inicio_s: number;
   referencia_s: number;
   fin_s: number;
+  prep_s?: number | null;
+  resol_s?: number | null;
   titulo: string;
   clave: string;
   clip_path: string;
@@ -472,10 +545,12 @@ interface SbEventRow {
 
 function mapSbEvent(row: SbEventRow, match: SbMatchRow | undefined): PilotEvent {
   const times = computeClipTimes(row.inicio_s, row.referencia_s, row.fin_s);
+  const partido = match?.nombre ?? "";
   return {
     event_code: row.event_code,
     match_key: match?.match_key ?? "",
-    partido: match?.nombre ?? "",
+    partido,
+    ambito: inferScope(partido, match?.ambito),
     equipo_foco: match?.equipo_foco ?? "",
     archivo_origen: row.archivo_origen,
     periodo: row.periodo,
@@ -486,6 +561,8 @@ function mapSbEvent(row: SbEventRow, match: SbMatchRow | undefined): PilotEvent 
     referencia_s: row.referencia_s,
     fin_s: row.fin_s,
     ...times,
+    prep_s: row.prep_s ?? null,
+    resol_s: row.resol_s ?? null,
     titulo: row.titulo,
     clave: row.clave ?? "",
     clip_path: row.clip_path,
@@ -501,10 +578,20 @@ async function sbMatches(): Promise<SbMatchRow[]> {
   return (await (await sbRest("/sp_pilot_matches?select=*&order=match_key.asc")).json()) as SbMatchRow[];
 }
 
-async function sbListPilotData(): Promise<{ matches: PilotMatch[]; events: PilotEvent[] }> {
-  const [matchRows, eventRows] = await Promise.all([
+async function sbListSeries(): Promise<PilotSeriesRow[]> {
+  try {
+    const res = await sbRest("/sp_pilot_series?select=series_key,orden,titulo,pregunta,event_codes,ambito&order=orden.asc&limit=200");
+    return (await res.json()) as PilotSeriesRow[];
+  } catch {
+    return [];
+  }
+}
+
+async function sbListPilotData(): Promise<{ matches: PilotMatch[]; events: PilotEvent[]; series: PilotSeriesRow[] }> {
+  const [matchRows, eventRows, series] = await Promise.all([
     sbMatches(),
     sbRest("/sp_pilot_events?select=*&order=event_code.asc&limit=5000").then((r) => r.json() as Promise<SbEventRow[]>),
+    sbListSeries(),
   ]);
   const byId = new Map(matchRows.map((m) => [m.id, m]));
   return {
@@ -513,11 +600,13 @@ async function sbListPilotData(): Promise<{ matches: PilotMatch[]; events: Pilot
       nombre: m.nombre,
       equipo_foco: m.equipo_foco,
       rival: m.rival,
+      ambito: inferScope(m.nombre, m.ambito),
       fuente: m.fuente,
       created_at: m.created_at,
       updated_at: m.updated_at,
     })),
     events: eventRows.map((e) => mapSbEvent(e, byId.get(e.match_id))),
+    series,
   };
 }
 
@@ -706,4 +795,29 @@ export async function streamPilotClipFromSupabase(eventCode: string, range: stri
     if (v) out[h] = v;
   }
   return new Response(upstream.body, { status: upstream.status, headers: out });
+}
+
+/**
+ * Sirve la miniatura JPG de una jugada desde el bucket privado sp-pilot-clips.
+ * Busca primero thumbs/<clip_basename>.jpg y como fallback thumbs/<event_code>.jpg.
+ */
+export async function streamPilotThumbFromSupabase(eventCode: string): Promise<Response> {
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(eventCode)) return new Response("Miniatura no encontrada", { status: 404 });
+  const found = await sbGetEventRow(eventCode);
+  if (!found) return new Response("Miniatura no encontrada", { status: 404 });
+  const candidates = [`thumbs/${eventCode}.jpg`, clipThumbObjectName(found.row.clip_path)];
+  for (const objPath of candidates) {
+    if (!/^thumbs\/[A-Za-z0-9._-]+\.jpg$/.test(objPath) || objPath.includes("..")) continue;
+    const upstream = await sbFetch(`/storage/v1/object/${PILOT_BUCKET}/${objPath}`, {
+      method: "GET",
+      headers: sbHeaders(),
+    });
+    if (upstream.ok) {
+      return new Response(upstream.body, {
+        status: 200,
+        headers: { "Content-Type": "image/jpeg" },
+      });
+    }
+  }
+  return new Response("Miniatura no disponible", { status: 404 });
 }

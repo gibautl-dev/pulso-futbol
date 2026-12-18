@@ -1,7 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PilotEvent, PilotMatch, PilotPhase, PilotStatus } from "@/lib/pelota-parada/piloto-store";
+import {
+  resolveTacticalSeries,
+  getEventPhaseForReference,
+  type PilotSeriesRow,
+  getEventPhaseTimestamps,
+  getReferenceLabel,
+  listAllTeamsFromEvents,
+  pilotClipUrl,
+  pilotThumbUrl,
+  type ClipPhaseKey,
+  type PilotEvent,
+  type PilotMatch,
+  type PilotPhase,
+  type PilotStatus,
+} from "@/lib/pelota-parada/piloto-domain";
 
 const STATUS_LABELS: Record<PilotStatus, string> = {
   pendiente: "Pendiente",
@@ -33,11 +47,21 @@ function fmtSec(totalSeconds: number): string {
 export function SpPilotBoard({
   initialMatches,
   initialEvents,
+  initialSeriesRows = [],
   backend,
+  initialPlay,
+  initialPhase = "exec",
+  initialRef = "",
+  initialSeries = "",
 }: {
   initialMatches: PilotMatch[];
   initialEvents: PilotEvent[];
+  initialSeriesRows?: PilotSeriesRow[];
   backend: "local" | "supabase";
+  initialPlay?: string;
+  initialPhase?: ClipPhaseKey;
+  initialRef?: string;
+  initialSeries?: string;
 }) {
   const [matches] = useState<PilotMatch[]>(initialMatches);
   const [events, setEvents] = useState<PilotEvent[]>(initialEvents);
@@ -45,50 +69,71 @@ export function SpPilotBoard({
   // Filtros
   const [partido, setPartido] = useState<string>("");
   const [equipo, setEquipo] = useState<string>("");
+  const [referenceTeam, setReferenceTeam] = useState<string>(initialRef);
   const [fase, setFase] = useState<"" | PilotPhase>("");
   const [tipo, setTipo] = useState<string>("");
   const [periodo, setPeriodo] = useState<string>("");
 
+  // Series tácticas (oficiales de series.json / sp_pilot_series, con pregunta y orden exacto)
+  const tacticalSeries = useMemo(() => resolveTacticalSeries(events, initialSeriesRows), [events, initialSeriesRows]);
+  const [activeSeriesId, setActiveSeriesId] = useState<string>(() => {
+    if (initialSeries && resolveTacticalSeries(initialEvents, initialSeriesRows).some((s) => s.id === initialSeries)) {
+      return initialSeries;
+    }
+    return "";
+  });
+
   // Selección y video
-  const [selectedCode, setSelectedCode] = useState<string>(initialEvents[0]?.event_code ?? "");
+  const [selectedCode, setSelectedCode] = useState<string>(() => {
+    if (initialPlay && initialEvents.some((e) => e.event_code === initialPlay)) return initialPlay;
+    if (initialSeries) {
+      const s = resolveTacticalSeries(initialEvents, initialSeriesRows).find((x) => x.id === initialSeries);
+      if (s?.events[0]) return s.events[0].event_code;
+    }
+    return initialEvents[0]?.event_code ?? "";
+  });
+  const [activePhase, setActivePhase] = useState<ClipPhaseKey>(initialPhase);
   const [slowMode, setSlowMode] = useState<boolean>(false);
-  const [compareOpen, setCompareOpen] = useState<boolean>(false);
   const [hydrated, setHydrated] = useState<boolean>(false);
-  useEffect(() => { setHydrated(true); }, []);
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   // Revisión
-  const [draftStatus, setDraftStatus] = useState<PilotStatus>(initialEvents[0]?.estado ?? "pendiente");
-  const [draftNotes, setDraftNotes] = useState<string>(initialEvents[0]?.notas ?? "");
+  const initialSelected = initialEvents.find((e) => e.event_code === selectedCode) ?? initialEvents[0];
+  const [draftStatus, setDraftStatus] = useState<PilotStatus>(initialSelected?.estado ?? "pendiente");
+  const [draftNotes, setDraftNotes] = useState<string>(initialSelected?.notas ?? "");
   const [saving, setSaving] = useState<boolean>(false);
   const [saveMessage, setSaveMessage] = useState<string>("");
   const [saveError, setSaveError] = useState<string>("");
 
-  const matchOptions = useMemo(
-    () => Array.from(new Set(events.map((e) => e.partido))),
-    [events],
-  );
+  const matchOptions = useMemo(() => Array.from(new Set(events.map((e) => e.partido))), [events]);
   const teamOptions = useMemo(
     () => Array.from(new Set(events.map((e) => e.equipo_ejecutante))).sort((a, b) => a.localeCompare(b, "es")),
     [events],
   );
-  const tipoOptions = useMemo(
-    () => Array.from(new Set(events.map((e) => e.tipo))),
-    [events],
+  const referenceTeamOptions = useMemo(() => listAllTeamsFromEvents(events), [events]);
+  const tipoOptions = useMemo(() => Array.from(new Set(events.map((e) => e.tipo))), [events]);
+
+  const activeSeries = useMemo(
+    () => tacticalSeries.find((s) => s.id === activeSeriesId) ?? null,
+    [tacticalSeries, activeSeriesId],
   );
 
   const filtered = useMemo(() => {
     return events.filter((e) => {
       if (partido && e.partido !== partido) return false;
       if (equipo && e.equipo_ejecutante !== equipo) return false;
-      if (fase && e.fase !== fase) return false;
       if (tipo && e.tipo !== tipo) return false;
       if (periodo && e.periodo !== periodo) return false;
+      const computedPhase = getEventPhaseForReference(e, referenceTeam);
+      if (computedPhase === null) return false;
+      if (fase && computedPhase !== fase) return false;
       return true;
     });
-  }, [events, partido, equipo, fase, tipo, periodo]);
+  }, [events, partido, equipo, referenceTeam, fase, tipo, periodo]);
 
-  // Asegura que siempre haya una jugada seleccionada dentro de los resultados filtrados
   const selected = useMemo(() => {
     if (!filtered.length) return null;
     return filtered.find((e) => e.event_code === selectedCode) ?? filtered[0];
@@ -100,7 +145,6 @@ export function SpPilotBoard({
     }
   }, [selected, selectedCode]);
 
-  // Sincroniza el formulario de revisión cuando cambia la jugada seleccionada
   useEffect(() => {
     if (!selected) return;
     setDraftStatus(selected.estado);
@@ -109,22 +153,24 @@ export function SpPilotBoard({
     setSaveError("");
   }, [selected?.event_code]);
 
-  // Aplica playbackRate al video cuando cambia slowMode
   useEffect(() => {
     const v = videoRef.current;
     if (v) v.playbackRate = slowMode ? 0.5 : 1;
   }, [slowMode, selected?.event_code]);
 
-  const jumpToExecution = useCallback(
-    (targetEvent?: PilotEvent | null) => {
+  const seekToPhase = useCallback(
+    (phaseKey: ClipPhaseKey, targetEvent?: PilotEvent | null) => {
       const ev = targetEvent ?? selected;
       const v = videoRef.current;
+      setActivePhase(phaseKey);
       if (!ev || !v) return;
-      const target = Math.max(0, ev.salto_clip_s);
+      const ts = getEventPhaseTimestamps(ev);
+      const target = phaseKey === "prep" ? ts.prep_s : phaseKey === "resol" ? ts.resol_s : ts.exec_s;
       try {
-        v.currentTime = Number.isFinite(v.duration) && v.duration > 0 ? Math.min(target, Math.max(0, v.duration - 0.1)) : target;
+        v.currentTime =
+          Number.isFinite(v.duration) && v.duration > 0 ? Math.min(target, Math.max(0, v.duration - 0.1)) : target;
       } catch {
-        // Si todavía no cargó metadata, se posiciona en onLoadedMetadata
+        /* se posiciona en onLoadedMetadata */
       }
       v.playbackRate = slowMode ? 0.5 : 1;
     },
@@ -132,15 +178,16 @@ export function SpPilotBoard({
   );
 
   const handleLoadedMetadata = useCallback(() => {
-    jumpToExecution(selected);
-  }, [jumpToExecution, selected]);
+    seekToPhase(activePhase, selected);
+  }, [seekToPhase, activePhase, selected]);
 
-  // Si el video ya cargó metadata antes de hidratar React (SSR), posicionamos igual en −2 s.
+  // Si el video ya cargó metadata antes de hidratar React (SSR), posicionamos igual en la fase activa.
   useEffect(() => {
     const v = videoRef.current;
     if (v && selected && v.readyState >= 1) {
-      jumpToExecution(selected);
+      seekToPhase(activePhase, selected);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.event_code]);
 
   const handleBack3s = useCallback(() => {
@@ -167,15 +214,37 @@ export function SpPilotBoard({
   const resetFilters = useCallback(() => {
     setPartido("");
     setEquipo("");
+    setReferenceTeam("");
     setFase("");
     setTipo("");
     setPeriodo("");
   }, []);
 
-  const focusEventCode = useCallback((code: string) => {
-    resetFilters();
-    setSelectedCode(code);
-  }, [resetFilters]);
+  const openSeries = useCallback(
+    (seriesId: string) => {
+      if (activeSeriesId === seriesId) {
+        setActiveSeriesId("");
+        return;
+      }
+      const s = tacticalSeries.find((x) => x.id === seriesId);
+      setActiveSeriesId(seriesId);
+      if (s?.events[0]) {
+        resetFilters();
+        if (s.defaultReferenceTeam) setReferenceTeam(s.defaultReferenceTeam);
+        setSelectedCode(s.events[0].event_code);
+      }
+    },
+    [activeSeriesId, tacticalSeries, resetFilters],
+  );
+
+  const focusEventCode = useCallback(
+    (code: string, keepRef?: string) => {
+      resetFilters();
+      if (keepRef) setReferenceTeam(keepRef);
+      setSelectedCode(code);
+    },
+    [resetFilters],
+  );
 
   const handleSaveReview = useCallback(async () => {
     if (!selected) return;
@@ -206,10 +275,9 @@ export function SpPilotBoard({
     }
   }, [selected, draftStatus, draftNotes]);
 
-  const evA01 = useMemo(() => events.find((e) => e.event_code === "A01") ?? null, [events]);
-  const evA02 = useMemo(() => events.find((e) => e.event_code === "A02") ?? null, [events]);
-  const evA04 = useMemo(() => events.find((e) => e.event_code === "A04") ?? null, [events]);
-
+  const selectedPhase = selected ? getEventPhaseForReference(selected, referenceTeam) ?? selected.fase : null;
+  const selectedRefLabel = selected ? getReferenceLabel(selected, referenceTeam) : "";
+  const selectedTs = selected ? getEventPhaseTimestamps(selected) : null;
   const hasDirtyReview =
     selected != null && (draftStatus !== selected.estado || draftNotes !== selected.notas);
 
@@ -220,7 +288,7 @@ export function SpPilotBoard({
         <div>
           <h1 className="text-[21px] font-bold tracking-tight">Pelota parada · Piloto de video</h1>
           <p className="text-[11.5px] text-[#8A8A98] mt-1">
-            {matches.length} partidos importados · clips recortados con salto a ejecución (−2 s) y revisión del cuerpo técnico
+            {matches.length} partidos importados · Preparación, Ejecución (−2 s) y Resolución · revisión del cuerpo técnico
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -248,63 +316,84 @@ export function SpPilotBoard({
         <code>referencia − inicio</code>).
       </div>
 
-      {/* Comparaciones clave destacadas */}
-      {(evA01 || evA02 || evA04) && (
+      {/* Series de comparación por problema táctico */}
+      {tacticalSeries.length > 0 && (
         <div className="card p-3.5 flex flex-col gap-2.5" data-testid="pilot-comparisons">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[12px] font-bold text-[#ededf2]">Comparaciones clave sugeridas para el staff</span>
-            <div className="flex items-center gap-2 flex-wrap">
-              {evA01 && evA02 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCompareOpen((v) => !v);
-                    focusEventCode(selected?.event_code === "A01" ? "A02" : "A01");
-                  }}
-                  data-testid="pilot-compare-a01-a02"
-                  className={BTN_CLS + (compareOpen ? " border-[#c8ff3e88] text-[#c8ff3e]" : "")}
-                >
-                  Comparar A01 vs A02 (misma esquina · 2 resoluciones)
-                </button>
-              )}
-              {evA04 && (
-                <button
-                  type="button"
-                  onClick={() => focusEventCode("A04")}
-                  data-testid="pilot-jump-a04"
-                  className={BTN_CLS}
-                >
-                  Ver A04 · Argentina defiende el corto
-                </button>
-              )}
-            </div>
+            <span className="text-[12px] font-bold text-[#ededf2]">
+              Series de comparación por problema táctico
+            </span>
+            <span className="text-[11px] text-[#8A8A98]">
+              Elegí una serie para comparar jugadas en la misma fase (Preparación / Ejecución / Resolución)
+            </span>
           </div>
 
-          {compareOpen && evA01 && evA02 && (
-            <div className="grid gap-2.5 sm:grid-cols-2 pt-1" data-testid="pilot-compare-panel">
-              {[evA01, evA02].map((ev) => (
+          <div className="flex items-center gap-2 flex-wrap">
+            {tacticalSeries.map((s) => {
+              const on = activeSeriesId === s.id;
+              return (
                 <button
-                  key={ev.event_code}
+                  key={s.id}
                   type="button"
-                  onClick={() => focusEventCode(ev.event_code)}
+                  onClick={() => openSeries(s.id)}
+                  data-testid={`pilot-series-${s.id}`}
                   className={
-                    "text-left rounded-lg border p-3 transition-colors cursor-pointer " +
-                    (selected?.event_code === ev.event_code
-                      ? "border-[#c8ff3e] bg-[#c8ff3e10]"
-                      : "border-[#2a2a35] bg-[#0e0e12] hover:border-[#4a4a5c]")
+                    BTN_CLS +
+                    (on ? " border-[#c8ff3e] bg-[#c8ff3e1a] text-[#c8ff3e]" : "")
                   }
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-bold text-[#c8ff3e]">
-                      {ev.event_code} · {ev.titulo}
-                    </span>
-                    <span className="text-[10.5px] text-[#8A8A98]">
-                      1T · ref +{ev.referencia_clip_s} s
-                    </span>
-                  </div>
-                  <p className="text-[11.5px] text-[#C4C4CF] mt-1">{ev.clave}</p>
+                  {s.title} <span className="opacity-70">({s.eventCodes.join(" · ")})</span>
                 </button>
-              ))}
+              );
+            })}
+          </div>
+
+          {activeSeries && (
+            <div className="flex flex-col gap-2 pt-1.5 border-t border-[#22222c]" data-testid="pilot-series-panel">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[11.5px] text-[#C4C4CF]">
+                  <b className="text-[#c8ff3e]">{activeSeries.title}:</b> {activeSeries.subtitle}
+                </span>
+                <span className="text-[10.5px] text-[#8A8A98]">
+                  Fase activa al cambiar: <b>{activePhase === "prep" ? "Preparación" : activePhase === "resol" ? "Resolución" : "Ejecución"}</b>
+                </span>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {activeSeries.events.map((ev) => {
+                  const isCurrent = selected?.event_code === ev.event_code;
+                  const ph = getEventPhaseForReference(ev, referenceTeam) ?? ev.fase;
+                  return (
+                    <button
+                      key={ev.event_code}
+                      type="button"
+                      onClick={() => focusEventCode(ev.event_code, activeSeries.defaultReferenceTeam)}
+                      data-testid={`pilot-series-card-${ev.event_code}`}
+                      className={
+                        "text-left rounded-lg border overflow-hidden flex gap-2.5 p-2 transition-colors cursor-pointer " +
+                        (isCurrent
+                          ? "border-[#c8ff3e] bg-[#c8ff3e12]"
+                          : "border-[#2a2a35] bg-[#0e0e12] hover:border-[#4a4a5c]")
+                      }
+                    >
+                      <img
+                        src={pilotThumbUrl(ev.event_code)}
+                        alt={`${ev.event_code} · ${ev.titulo}`}
+                        className="w-24 h-14 object-cover rounded shrink-0 bg-black"
+                      />
+                      <div className="min-w-0 flex flex-col gap-0.5">
+                        <span className="text-[11.5px] font-bold text-[#ffffff] truncate">
+                          <span className="font-mono text-[#c8ff3e] mr-1">{ev.event_code}</span>
+                          {ev.titulo}
+                        </span>
+                        <span className="text-[10.5px] text-[#9A9AA8]">
+                          {ev.periodo}T · {ev.tipo} · {ph === "ataque" ? "Ejecución" : "Defensa"}
+                        </span>
+                        <span className="text-[10.5px] text-[#B8B8C6] line-clamp-2">{ev.clave}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
@@ -312,7 +401,40 @@ export function SpPilotBoard({
 
       {/* Filtros */}
       <div className="card p-3.5 flex flex-col gap-3">
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+          <label className="flex flex-col gap-1">
+            <span className="text-[10.5px] uppercase tracking-wider text-[#8A8A98]">Equipo de referencia</span>
+            <select
+              aria-label="Equipo de referencia"
+              data-testid="pilot-filter-ref"
+              className={INPUT_CLS}
+              value={referenceTeam}
+              onChange={(e) => setReferenceTeam(e.target.value)}
+            >
+              <option value="">Por partido (foco)</option>
+              {referenceTeamOptions.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[10.5px] uppercase tracking-wider text-[#8A8A98]">Ejecución / Defensa</span>
+            <select
+              aria-label="Ejecución o defensa"
+              data-testid="pilot-filter-fase"
+              className={INPUT_CLS}
+              value={fase}
+              onChange={(e) => setFase(e.target.value as "" | PilotPhase)}
+            >
+              <option value="">Ejecución y defensa</option>
+              <option value="ataque">Ejecución (Ataque)</option>
+              <option value="defensa">Defensa</option>
+            </select>
+          </label>
+
           <label className="flex flex-col gap-1">
             <span className="text-[10.5px] uppercase tracking-wider text-[#8A8A98]">Partido</span>
             <select
@@ -346,21 +468,6 @@ export function SpPilotBoard({
                   {t}
                 </option>
               ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1">
-            <span className="text-[10.5px] uppercase tracking-wider text-[#8A8A98]">Ataque / Defensa</span>
-            <select
-              aria-label="Ataque o defensa"
-              data-testid="pilot-filter-fase"
-              className={INPUT_CLS}
-              value={fase}
-              onChange={(e) => setFase(e.target.value as "" | PilotPhase)}
-            >
-              <option value="">Ataque y defensa</option>
-              <option value="ataque">Ataque (equipo foco)</option>
-              <option value="defensa">Defensa (equipo foco)</option>
             </select>
           </label>
 
@@ -404,32 +511,30 @@ export function SpPilotBoard({
               {filtered.length} de {events.length} acciones
             </span>
             <span className="text-[11px] text-[#8A8A98]">
-              Foco ataque/defensa: Argentina (en Arg–Benín) y Chelsea (en Bre–Che)
+              {referenceTeam
+                ? `Mostrando Ejecución y Defensa respecto de ${referenceTeam}`
+                : "Referencia por defecto: Argentina (Arg–Benín) y Chelsea (Bre–Che)"}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={resetFilters}
-            data-testid="pilot-filter-reset"
-            className={BTN_CLS}
-          >
+          <button type="button" onClick={resetFilters} data-testid="pilot-filter-reset" className={BTN_CLS}>
             Limpiar filtros
           </button>
         </div>
       </div>
 
-      {/* Área principal: reproductor + revisión + lista */}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+      {/* Área principal: reproductor + revisión + lista con miniaturas */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
         {/* Columna izquierda: video y revisión */}
         <section className="card p-4 flex flex-col gap-3.5 min-w-0">
-          {selected ? (
+          {selected && selectedTs ? (
             <>
               <div className="rounded-lg overflow-hidden bg-black border border-[#252530] aspect-video w-full">
                 <video
                   key={selected.event_code}
                   ref={videoRef}
                   data-testid="pilot-video"
-                  src={`/api/pelota-parada/piloto/clip/${encodeURIComponent(selected.event_code)}`}
+                  src={pilotClipUrl(selected.event_code)}
+                  poster={pilotThumbUrl(selected.event_code)}
                   controls
                   playsInline
                   muted
@@ -439,18 +544,48 @@ export function SpPilotBoard({
                 />
               </div>
 
-              {/* Controles de video */}
+              {/* Acceso directo a fases: Preparación / Ejecución / Resolución */}
               <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" onClick={handleBack3s} data-testid="pilot-btn-back" className={BTN_CLS}>
-                  −3 s
+                <button
+                  type="button"
+                  onClick={() => seekToPhase("prep", selected)}
+                  data-testid="pilot-btn-prep"
+                  className={
+                    BTN_CLS +
+                    (activePhase === "prep" ? " border-[#9e8cff] bg-[#9e8cff22] text-[#d6ceff]" : "")
+                  }
+                >
+                  Preparación ({fmtSec(selectedTs.prep_s)})
                 </button>
                 <button
                   type="button"
-                  onClick={() => jumpToExecution(selected)}
+                  onClick={() => seekToPhase("exec", selected)}
                   data-testid="pilot-btn-jump"
-                  className={BTN_CLS + " border-[#c8ff3e55] text-[#c8ff3e]"}
+                  className={
+                    BTN_CLS +
+                    (activePhase === "exec"
+                      ? " border-[#c8ff3e] bg-[#c8ff3e22] text-[#c8ff3e]"
+                      : " border-[#c8ff3e55] text-[#c8ff3e]")
+                  }
                 >
-                  Ir a ejecución (−2 s · {fmtSec(selected.salto_clip_s)})
+                  Ejecución (−2 s · {fmtSec(selectedTs.exec_s)})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => seekToPhase("resol", selected)}
+                  data-testid="pilot-btn-resol"
+                  className={
+                    BTN_CLS +
+                    (activePhase === "resol" ? " border-[#ffc46b] bg-[#ffc46b22] text-[#ffc46b]" : "")
+                  }
+                >
+                  Resolución ({fmtSec(selectedTs.resol_s)})
+                </button>
+
+                <span className="h-5 w-px bg-[#2a2a35] mx-0.5 hidden sm:inline-block" />
+
+                <button type="button" onClick={handleBack3s} data-testid="pilot-btn-back" className={BTN_CLS}>
+                  −3 s
                 </button>
                 <button
                   type="button"
@@ -497,21 +632,26 @@ export function SpPilotBoard({
                 <div className="flex items-center gap-2 flex-wrap text-[11.5px] text-[#C4C4CF]">
                   <span>{selected.partido}</span>
                   <span className="text-[#525263]">·</span>
+                  <span>{selected.ambito === "seleccion" ? "Selecciones" : "Clubes"}</span>
+                  <span className="text-[#525263]">·</span>
                   <span>{selected.periodo}T</span>
                   <span className="text-[#525263]">·</span>
-                  <span>Ejecuta: <b>{selected.equipo_ejecutante}</b></span>
+                  <span>
+                    Ejecuta: <b>{selected.equipo_ejecutante}</b>
+                  </span>
                   <span className="text-[#525263]">·</span>
                   <span
+                    data-testid="pilot-selected-phase-badge"
                     className={
                       "px-1.5 py-0.5 rounded text-[10.5px] font-semibold " +
-                      (selected.fase === "ataque"
+                      (selectedPhase === "ataque"
                         ? "bg-[#7c6bff22] text-[#c9c3ff]"
                         : "bg-[#ffc46b22] text-[#ffc46b]")
                     }
                   >
-                    {selected.fase === "ataque"
-                      ? `Ataque · ${selected.equipo_foco}`
-                      : `Defensa · ${selected.equipo_foco}`}
+                    {selectedPhase === "ataque"
+                      ? `Ejecución · ${selectedRefLabel}`
+                      : `Defensa · ${selectedRefLabel}`}
                   </span>
                   <span className="text-[#525263]">·</span>
                   <span>{selected.tipo}</span>
@@ -524,9 +664,9 @@ export function SpPilotBoard({
                 )}
 
                 <p className="text-[11px] text-[#8A8A98] mt-0.5">
-                  Referencia en el clip: <b>{fmtSec(selected.referencia_clip_s)}</b> ({selected.referencia_clip_s} s) ·
-                  Salto −2 s: <b>{fmtSec(selected.salto_clip_s)}</b> · Ventana en archivo {selected.periodo}T:{" "}
-                  {fmtSec(selected.inicio_s)}–{fmtSec(selected.fin_s)} ({selected.duracion_clip_s} s)
+                  Prep: <b>{fmtSec(selectedTs.prep_s)}</b> · Ejec (−2 s): <b>{fmtSec(selectedTs.exec_s)}</b> · Ref:{" "}
+                  <b>{fmtSec(selected.referencia_clip_s)}</b> · Resol: <b>{fmtSec(selectedTs.resol_s)}</b> · Ventana archivo{" "}
+                  {selected.periodo}T: {fmtSec(selected.inicio_s)}–{fmtSec(selected.fin_s)} ({selected.duracion_clip_s} s)
                 </p>
               </div>
 
@@ -595,8 +735,8 @@ export function SpPilotBoard({
           )}
         </section>
 
-        {/* Columna derecha: lista filtrada */}
-        <aside className="card p-3 flex flex-col gap-2 max-h-[760px] overflow-y-auto" data-testid="pilot-list">
+        {/* Columna derecha: lista filtrada con miniaturas reales */}
+        <aside className="card p-3 flex flex-col gap-2 max-h-[820px] overflow-y-auto" data-testid="pilot-list">
           <div className="flex items-center justify-between px-1 pb-1 border-b border-[#22222c]">
             <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#8A8A98]">
               Jugadas ({filtered.length})
@@ -609,6 +749,8 @@ export function SpPilotBoard({
           ) : (
             filtered.map((ev) => {
               const active = selected?.event_code === ev.event_code;
+              const evPhase = getEventPhaseForReference(ev, referenceTeam) ?? ev.fase;
+              const refLbl = getReferenceLabel(ev, referenceTeam);
               return (
                 <button
                   key={ev.event_code}
@@ -616,37 +758,42 @@ export function SpPilotBoard({
                   onClick={() => setSelectedCode(ev.event_code)}
                   data-testid={`pilot-item-${ev.event_code}`}
                   className={
-                    "text-left rounded-lg border p-2.5 flex flex-col gap-1 transition-colors cursor-pointer " +
+                    "text-left rounded-lg border p-2 flex gap-2.5 items-start transition-colors cursor-pointer " +
                     (active
                       ? "border-[#c8ff3e] bg-[#c8ff3e12]"
                       : "border-[#242430] bg-[#0e0e12] hover:border-[#3e3e50]")
                   }
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-bold text-[#ededf2]">
-                      <span className="font-mono text-[#c8ff3e] mr-1.5">{ev.event_code}</span>
-                      {ev.titulo}
-                    </span>
-                    <span
-                      className={
-                        "text-[10px] px-1.5 py-0.5 rounded border shrink-0 " + STATUS_STYLES[ev.estado]
-                      }
-                    >
-                      {STATUS_LABELS[ev.estado]}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#9A9AA8] flex items-center gap-1.5 flex-wrap">
-                    <span>{ev.partido}</span>
-                    <span>·</span>
-                    <span>{ev.periodo}T</span>
-                    <span>·</span>
-                    <span>{ev.tipo}</span>
-                    <span>·</span>
-                    <span>{ev.equipo_ejecutante}</span>
-                  </div>
-                  <div className="text-[10.5px] text-[#6E6E7C] flex items-center justify-between">
-                    <span>{ev.fase === "ataque" ? "Ataque" : "Defensa"}</span>
-                    <span>Salto −2 s: {fmtSec(ev.salto_clip_s)}</span>
+                  <img
+                    src={pilotThumbUrl(ev.event_code)}
+                    alt={`${ev.event_code} · ${ev.titulo}`}
+                    loading="lazy"
+                    data-testid={`pilot-thumb-${ev.event_code}`}
+                    className="w-20 h-12 rounded object-cover shrink-0 bg-black border border-[#242430]"
+                  />
+                  <div className="min-w-0 flex-1 flex flex-col gap-0.5">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11.5px] font-bold text-[#ededf2] truncate">
+                        <span className="font-mono text-[#c8ff3e] mr-1">{ev.event_code}</span>
+                        {ev.titulo}
+                      </span>
+                      <span
+                        className={
+                          "text-[9.5px] px-1.5 py-0.5 rounded border shrink-0 " + STATUS_STYLES[ev.estado]
+                        }
+                      >
+                        {STATUS_LABELS[ev.estado]}
+                      </span>
+                    </div>
+                    <div className="text-[10.5px] text-[#9A9AA8] truncate">
+                      {ev.partido} · {ev.periodo}T · {ev.tipo}
+                    </div>
+                    <div className="text-[10px] text-[#8A8A98] flex items-center justify-between gap-1">
+                      <span className={evPhase === "ataque" ? "text-[#c9c3ff]" : "text-[#ffc46b]"}>
+                        {evPhase === "ataque" ? `Ejecución (${refLbl})` : `Defensa (${refLbl})`}
+                      </span>
+                      <span>−2 s: {fmtSec(ev.salto_clip_s)}</span>
+                    </div>
                   </div>
                 </button>
               );

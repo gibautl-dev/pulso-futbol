@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { eventInvolvesTeam, isSameTeam, type PilotEvent } from "@/lib/pelota-parada/piloto-domain";
 import { KIND_LABEL, type SpEntity, type SpKind } from "@/lib/sp/catalog";
 import { ClassificationNote, FilterBar, IdeasRepo, Limitation, MetricsEmpty, VideoSearch, type Filters } from "./SpParts";
+import { SpVerifiedClips } from "./SpVerifiedClips";
 
 export type TrackingMode = "propios" | "selecciones" | "rivales";
 
@@ -34,7 +36,31 @@ function defaultMonths(e: SpEntity): number {
   return e.window_months || (e.kind === "rival_constante" ? 24 : 6);
 }
 
-export function SpTrackingBoard({ mode, initial }: { mode: TrackingMode; initial?: string }) {
+const CONMEBOL_FALLBACK_RIVALS: SpEntity[] = [
+  "Bolivia", "Brasil", "Chile", "Colombia", "Ecuador", "Paraguay", "Perú", "Uruguay", "Venezuela",
+].map((name, i) => ({
+  id: -(i + 1),
+  kind: "rival_constante",
+  name,
+  team: null,
+  nation: name,
+  competition: "Eliminatorias CONMEBOL",
+  window_months: 24,
+  active: true,
+  notes: null,
+  created_by: "precarga",
+  created_at: "",
+}));
+
+export function SpTrackingBoard({
+  mode,
+  initial,
+  pilotEvents = [],
+}: {
+  mode: TrackingMode;
+  initial?: string;
+  pilotEvents?: PilotEvent[];
+}) {
   const cfg = CFG[mode];
   const [entities, setEntities] = useState<SpEntity[] | null>(null);
   const [sel, setSel] = useState<number | null>(null);
@@ -53,8 +79,14 @@ export function SpTrackingBoard({ mode, initial }: { mode: TrackingMode; initial
       const want = selectName ? list.find((e) => e.name.toLowerCase() === selectName.toLowerCase()) : null;
       if (want) pick(want);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "No se pudo cargar.");
-      setEntities([]);
+      if (mode === "rivales") {
+        setEntities(CONMEBOL_FALLBACK_RIVALS);
+        const want = selectName ? CONMEBOL_FALLBACK_RIVALS.find((x) => x.name.toLowerCase() === selectName.toLowerCase()) : null;
+        if (want) pick(want);
+      } else {
+        setErr(e instanceof Error ? e.message : "No se pudo cargar.");
+        setEntities([]);
+      }
     }
   }
   useEffect(() => {
@@ -103,6 +135,22 @@ export function SpTrackingBoard({ mode, initial }: { mode: TrackingMode; initial
 
   const isPlayer = current && (current.kind === "jugador_propio" || current.kind === "jugador_rival");
 
+  // Subconjuntos de video verificado (NUNCA mezclar clubes con selecciones)
+  const argentinaVerified = useMemo(
+    () => pilotEvents.filter((e) => e.ambito === "seleccion" && eventInvolvesTeam(e, "Argentina")),
+    [pilotEvents],
+  );
+  const otherSelectionsVerified = useMemo(
+    () => pilotEvents.filter((e) => e.ambito === "seleccion" && !isSameTeam(e.equipo_ejecutante, "Argentina")),
+    [pilotEvents],
+  );
+  const rivalVerifiedForCurrent = useMemo(() => {
+    if (mode !== "rivales") return [];
+    const selOnly = pilotEvents.filter((e) => e.ambito === "seleccion");
+    if (!current) return selOnly.filter((e) => !isSameTeam(e.equipo_ejecutante, "Argentina"));
+    return selOnly.filter((e) => eventInvolvesTeam(e, current.name));
+  }, [mode, pilotEvents, current]);
+
   return (
     <>
       <div className="flex items-end justify-between gap-3 flex-wrap">
@@ -112,6 +160,31 @@ export function SpTrackingBoard({ mode, initial }: { mode: TrackingMode; initial
         </div>
         <span className="st lime">Solo nombres reales · videos públicos · sin métricas inventadas</span>
       </div>
+      {mode === "propios" && (
+        <SpVerifiedClips
+          title="Video verificado · Selección Argentina"
+          subtitle="Jugadas verificadas de partidos de la Selección Argentina diferenciando Ejecución (Ataque) y Defensa"
+          badge={`${argentinaVerified.length} jugadas · Selección Argentina`}
+          events={argentinaVerified}
+          fixedReferenceTeam="Argentina"
+          allowFilters
+          note="Asociado al partido de Selección Argentina (Argentina–Benín); pendiente de etiquetar ejecutante individual en los metadatos y pendiente de validación técnica del cuerpo técnico."
+          testId="sp-propios-verified"
+        />
+      )}
+      {mode === "selecciones" && (
+        <SpVerifiedClips
+          title="Video verificado · Otras selecciones"
+          subtitle="Jugadas verificadas ejecutadas por selecciones rivales (sin mezclar clubes)"
+          badge={`${otherSelectionsVerified.length} jugadas · Selecciones rivales`}
+          events={otherSelectionsVerified}
+          allowFilters
+          note="Muestra parcial revisada visualmente (solo selecciones; los partidos de clubes como Brentford–Chelsea se consultan en Ideas)."
+          emptyTitle="Todavía no hay clips verificados de otras selecciones"
+          emptyText="Cuando se importen lotes de selecciones rivales, aparecerán acá separados de los clubes."
+          testId="sp-selecciones-verified"
+        />
+      )}
       <ClassificationNote />
 
       <div className="card p-4 flex flex-col gap-3" data-testid="sp-entities">
@@ -167,17 +240,51 @@ export function SpTrackingBoard({ mode, initial }: { mode: TrackingMode; initial
             <FilterBar value={filters} onChange={setFilters} windowNote={current.kind === "rival_constante" ? "Rival constante: análisis de los últimos 2 años" : undefined} />
             <Limitation compact />
           </div>
-          <VideoSearch
-            subject={current.name}
-            kind={current.kind}
-            filters={filters}
-            ctx={isPlayer ? { jugador: current.name, equipo: current.team ?? "", entity_id: current.id } : { equipo: current.name, liga: current.competition ?? "", entity_id: current.id }}
-            heading={"Pelota parada reciente · " + current.name}
-          />
-          <IdeasRepo title={"Ideas guardadas de " + current.name} scope={{ entityId: current.id, name: current.name }} filters={filters} />
+          {mode === "rivales" && (
+            <SpVerifiedClips
+              title={`1 · Video verificado (privado) · ${current.name}`}
+              subtitle="Clips privados verificados exclusivamente de selecciones (sin mezclar clubes ni inventar datos)"
+              badge={`${rivalVerifiedForCurrent.length} clips verificados`}
+              events={rivalVerifiedForCurrent}
+              fixedReferenceTeam={current.name}
+              emptyTitle={`Sin clips verificados de ${current.name} todavía`}
+              emptyText={`Todavía no hay material verificado de ${current.name} cargado en el storage privado. Cuando llegue el lote autorizado de ${current.name}, se incorpora por importación incremental (MP4 + eventos.json) sin tocar datos previos. Hoy en selecciones rivales hay ${otherSelectionsVerified.length} clips verificados de Benín (A04, A07).`}
+              testId="sp-rivales-verified"
+            />
+          )}
+          <div className="flex flex-col gap-3" data-testid={mode === "rivales" ? "sp-rivales-public" : undefined}>
+            {mode === "rivales" && (
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                <h3 className="text-[14px] font-bold text-[#ededf2]">
+                  2 · Búsqueda pública externa (YouTube) · {current.name}
+                </h3>
+                <span className="st lav">Fuente pública externa · no verificado por el CT</span>
+              </div>
+            )}
+            <VideoSearch
+              subject={current.name}
+              kind={current.kind}
+              filters={filters}
+              ctx={isPlayer ? { jugador: current.name, equipo: current.team ?? "", entity_id: current.id } : { equipo: current.name, liga: current.competition ?? "", entity_id: current.id }}
+              heading={(mode === "rivales" ? "Búsqueda pública (YouTube) · " : "Pelota parada reciente · ") + current.name}
+            />
+            <IdeasRepo title={"Ideas guardadas de " + current.name} scope={{ entityId: current.id, name: current.name }} filters={filters} />
+          </div>
         </>
       ) : (
-        <div className="card p-4 text-[12px] text-[#8A8A98]">Elegí {mode === "rivales" ? "un rival" : "un jugador"} para ver sus jugadas de pelota parada recientes.</div>
+        <div className="flex flex-col gap-3">
+          {mode === "rivales" && (
+            <SpVerifiedClips
+              title="1 · Video verificado (privado · selecciones rivales)"
+              subtitle="Elegí un rival arriba (ej.: Paraguay) para filtrar su estado verificado y su búsqueda pública por separado"
+              badge={`${otherSelectionsVerified.length} clips · Selecciones`}
+              events={otherSelectionsVerified}
+              note="Solo selecciones: nunca se mezclan clubes (Brentford–Chelsea está en Ideas)."
+              testId="sp-rivales-verified"
+            />
+          )}
+          <div className="card p-4 text-[12px] text-[#8A8A98]">Elegí {mode === "rivales" ? "un rival" : "un jugador"} para ver sus jugadas de pelota parada recientes.</div>
+        </div>
       )}
     </>
   );

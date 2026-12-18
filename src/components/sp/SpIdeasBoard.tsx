@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { LEAGUES, leagueName, SUGGESTION_LABEL, type SpWatchTeam } from "@/lib/sp/catalog";
+import type { PilotEvent } from "@/lib/pelota-parada/piloto-domain";
 import { ClassificationNote, FilterBar, IdeasRepo, Limitation, VideoSearch, type Filters } from "./SpParts";
+import { SpVerifiedClips } from "./SpVerifiedClips";
 
 type Suggestion = { league: string; team: string; why: string };
 
-export function SpIdeasBoard({ initialTeam }: { initialTeam?: string }) {
+export function SpIdeasBoard({ initialTeam, verifiedClubEvents = [] }: { initialTeam?: string; verifiedClubEvents?: PilotEvent[] }) {
   const [leagues, setLeagues] = useState<string[]>(["premier"]);
   const [watch, setWatch] = useState<SpWatchTeam[]>([]);
   const [active, setActive] = useState<{ team: string; league: string } | null>(initialTeam ? { team: initialTeam, league: LEAGUES.find((l) => l.teams.includes(initialTeam))?.id ?? "otra" } : null);
@@ -53,6 +55,15 @@ export function SpIdeasBoard({ initialTeam }: { initialTeam?: string }) {
         </div>
         <span className="st lime">Videos públicos reales · sin métricas</span>
       </div>
+      <SpVerifiedClips
+        title="Ideas con video verificado (Clubes)"
+        subtitle="Clips privados recortados de clubes (sin mezclar selecciones) con acceso directo a Preparación, Ejecución y Resolución"
+        badge={`${verifiedClubEvents.length} jugadas · Clubes`}
+        events={verifiedClubEvents}
+        allowFilters
+        note="Muestra parcial revisada visualmente (Brentford–Chelsea), pendiente de validación técnica del cuerpo técnico. No calcular frecuencias del partido."
+        testId="sp-ideas-verified"
+      />
       <ClassificationNote />
 
       <div className="card p-4 flex flex-col gap-3" data-testid="sp-leagues">
