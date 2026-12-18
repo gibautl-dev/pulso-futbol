@@ -1,6 +1,11 @@
 import { promises as fs } from "node:fs";
 import { PILOT_NO_STORE, requirePilotAuth } from "@/lib/pelota-parada/piloto-auth";
-import { getPilotEventByCode, resolveClipAbsolutePath } from "@/lib/pelota-parada/piloto-store";
+import {
+  getPilotEventByCode,
+  pilotBackendMode,
+  resolveClipAbsolutePath,
+  streamPilotClipFromSupabase,
+} from "@/lib/pelota-parada/piloto-store";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +17,21 @@ export async function GET(
   if (denied) return denied;
 
   const { id } = await context.params;
+  const range = req.headers.get("range");
+
+  if ((await pilotBackendMode()) === "supabase") {
+    try {
+      const res = await streamPilotClipFromSupabase(id, range);
+      const headers = new Headers(res.headers);
+      for (const [k, v] of Object.entries(PILOT_NO_STORE)) headers.set(k, v);
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(res.body, { status: res.status, headers });
+    } catch (e) {
+      console.error("piloto clip GET (supabase)", e instanceof Error ? e.message : e);
+      return new Response("Error leyendo clip", { status: 500, headers: PILOT_NO_STORE });
+    }
+  }
+
   const event = await getPilotEventByCode(id);
   if (!event) {
     return new Response("Clip no encontrado", { status: 404, headers: PILOT_NO_STORE });
@@ -25,8 +45,6 @@ export async function GET(
   try {
     const stat = await fs.stat(fullPath);
     const total = stat.size;
-    const range = req.headers.get("range");
-
     if (range) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
       if (!match) {
@@ -35,8 +53,17 @@ export async function GET(
           headers: { "Content-Range": `bytes */${total}`, ...PILOT_NO_STORE },
         });
       }
-      const start = match[1] ? Number(match[1]) : 0;
-      const end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+      let start: number;
+      let end: number;
+      if (!match[1] && match[2]) {
+        // sufijo: últimos N bytes
+        const suffix = Number(match[2]);
+        start = Math.max(0, total - suffix);
+        end = total - 1;
+      } else {
+        start = match[1] ? Number(match[1]) : 0;
+        end = match[2] ? Math.min(Number(match[2]), total - 1) : total - 1;
+      }
       if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || start >= total || end < start) {
         return new Response("Rango fuera de límites", {
           status: 416,
