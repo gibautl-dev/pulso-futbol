@@ -27,7 +27,7 @@ export function proxy(req: NextRequest) {
   const p = req.nextUrl.pathname;
   if (PUBLIC_SHARE.test(p)) return NextResponse.next();
   const isTraining = p === "/entrenamiento" || p.startsWith("/entrenamiento/") || p.startsWith("/api/entrenamiento");
-  const isPilot = p === "/pelota-parada/piloto" || p.startsWith("/pelota-parada/piloto/") || p.startsWith("/api/pelota-parada/piloto");
+  const isPilot = p === "/pelota-parada/piloto" || p.startsWith("/pelota-parada/piloto/") || p.startsWith("/api/pelota-parada/piloto") || p.startsWith("/api/pelota-parada/wyscout-index");
 
   // Entrenamiento nunca se sirve sin contraseña y acceso privado configurados.
   if (isTraining && trainingConfigMissing().length) {

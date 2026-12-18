@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { eventInvolvesTeam, isSameTeam, type PilotEvent } from "@/lib/pelota-parada/piloto-domain";
 import { KIND_LABEL, type SpEntity, type SpKind } from "@/lib/sp/catalog";
 import { ClassificationNote, FilterBar, IdeasRepo, Limitation, MetricsEmpty, VideoSearch, type Filters } from "./SpParts";
+import type { WyscoutIndexItem } from "@/lib/pelota-parada/wyscout-index";
 import { SpVerifiedClips } from "./SpVerifiedClips";
+import { SpWyscoutIndex } from "./SpWyscoutIndex";
 
 export type TrackingMode = "propios" | "selecciones" | "rivales";
 
@@ -56,10 +58,12 @@ export function SpTrackingBoard({
   mode,
   initial,
   pilotEvents = [],
+  wyscoutItems = [],
 }: {
   mode: TrackingMode;
   initial?: string;
   pilotEvents?: PilotEvent[];
+  wyscoutItems?: WyscoutIndexItem[];
 }) {
   const cfg = CFG[mode];
   const [entities, setEntities] = useState<SpEntity[] | null>(null);
@@ -252,11 +256,14 @@ export function SpTrackingBoard({
               testId="sp-rivales-verified"
             />
           )}
+          {mode === "rivales" && wyscoutItems.length > 0 && (
+            <SpWyscoutIndex items={wyscoutItems} selectedRivalName={current.name} />
+          )}
           <div className="flex flex-col gap-3" data-testid={mode === "rivales" ? "sp-rivales-public" : undefined}>
             {mode === "rivales" && (
               <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                 <h3 className="text-[14px] font-bold text-[#ededf2]">
-                  2 · Búsqueda pública externa (YouTube) · {current.name}
+                  3 · Búsqueda pública externa (YouTube) · {current.name}
                 </h3>
                 <span className="st lav">Fuente pública externa · no verificado por el CT</span>
               </div>
@@ -283,7 +290,10 @@ export function SpTrackingBoard({
               testId="sp-rivales-verified"
             />
           )}
-          <div className="card p-4 text-[12px] text-[#8A8A98]">Elegí {mode === "rivales" ? "un rival" : "un jugador"} para ver sus jugadas de pelota parada recientes.</div>
+          {mode === "rivales" && wyscoutItems.length > 0 && (
+            <SpWyscoutIndex items={wyscoutItems} selectedRivalName={initial} />
+          )}
+          <div className="card p-4 text-[12px] text-[#8A8A98]">Elegí {mode === "rivales" ? "un rival arriba" : "un jugador"} para consultar también la búsqueda pública externa (YouTube).</div>
         </div>
       )}
     </>

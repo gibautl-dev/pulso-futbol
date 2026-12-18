@@ -21,10 +21,14 @@ export function SpHub({
   pilotMatches = [],
   pilotEvents = [],
   pilotSeries = [],
+  wyscoutTotal = 0,
+  wyscoutCounts = {},
 }: {
   pilotMatches?: PilotMatch[];
   pilotEvents?: PilotEvent[];
   pilotSeries?: PilotSeriesRow[];
+  wyscoutTotal?: number;
+  wyscoutCounts?: Record<string, number>;
 }) {
   const seleccionEvents = pilotEvents.filter((e) => e.ambito === "seleccion");
   const clubEvents = pilotEvents.filter((e) => e.ambito === "club");
@@ -142,6 +146,27 @@ export function SpHub({
               </div>
             </div>
           )}
+        </section>
+      )}
+
+      {wyscoutTotal > 0 && (
+        <section className="card p-4 flex flex-col gap-2" data-testid="sp-hub-wyscout">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-[14px] font-bold text-[#ffffff]">Índice Wyscout observado (sin MP4 exportados)</h3>
+              <span className="st">{wyscoutTotal} referencias · almacenamiento privado</span>
+            </div>
+            <Link href="/pelota-parada/rivales#indice-wyscout" className="text-[12px] text-[#c8ff3e] font-semibold hover:underline">
+              Abrir índice en Rivales →
+            </Link>
+          </div>
+          <p className="text-[11.5px] text-[#B8B8C6]">
+            Separado de los {pilotEvents.length} clips privados y de la búsqueda pública (YouTube). Muestra de seguimiento:{" "}
+            {Object.entries(wyscoutCounts)
+              .sort((a, b) => b[1] - a[1])
+              .map(([k, v]) => `${k} (${v})`)
+              .join(" · ")}. Etiquetas observadas sin validar tácticamente; no computar tendencias.
+          </p>
         </section>
       )}
 
