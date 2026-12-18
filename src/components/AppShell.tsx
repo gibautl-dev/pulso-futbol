@@ -20,6 +20,7 @@ const NAV = [
   { href: "/plantel", label: "Plantel y citación (muestra)", icon: IconPlantel, match: (p: string) => p.startsWith("/plantel") },
   { href: "/rivales", label: "Análisis del rival (muestra)", icon: IconRivales, match: (p: string) => p.startsWith("/rivales") },
   { href: "/pelota-parada", label: "Pelota parada", icon: IconPelotaParada, match: (p: string) => p === "/pelota-parada" },
+  { href: "/pelota-parada/piloto", label: "Piloto de video", icon: IconPelotaParada, match: (p: string) => p.startsWith("/pelota-parada/piloto"), sub: true },
   { href: "/pelota-parada/ideas", label: "Ideas", icon: IconPelotaParada, match: (p: string) => p.startsWith("/pelota-parada/ideas"), sub: true },
   { href: "/pelota-parada/propios", label: "Jugadores propios", icon: IconPelotaParada, match: (p: string) => p.startsWith("/pelota-parada/propios"), sub: true },
   { href: "/pelota-parada/selecciones", label: "Otras selecciones", icon: IconPelotaParada, match: (p: string) => p.startsWith("/pelota-parada/selecciones"), sub: true },

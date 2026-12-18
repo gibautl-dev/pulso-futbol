@@ -27,6 +27,7 @@ export function proxy(req: NextRequest) {
   const p = req.nextUrl.pathname;
   if (PUBLIC_SHARE.test(p)) return NextResponse.next();
   const isTraining = p === "/entrenamiento" || p.startsWith("/entrenamiento/") || p.startsWith("/api/entrenamiento");
+  const isPilot = p === "/pelota-parada/piloto" || p.startsWith("/pelota-parada/piloto/") || p.startsWith("/api/pelota-parada/piloto");
 
   // Entrenamiento nunca se sirve sin contraseña y acceso privado configurados.
   if (isTraining && trainingConfigMissing().length) {
@@ -36,7 +37,18 @@ export function proxy(req: NextRequest) {
     });
   }
 
-  const password = (process.env.DEMO_PASSWORD ?? "").trim();
+  const demoPassword = (process.env.DEMO_PASSWORD ?? "").trim();
+  const pilotPassword = (process.env.DEMO_PASSWORD ?? process.env.PF_DEMO_PASSWORD ?? "").trim();
+
+  // El piloto de Pelota Parada tampoco se sirve nunca sin contraseña configurada.
+  if (isPilot && !pilotPassword) {
+    return new NextResponse("Piloto de pelota parada: acceso privado no configurado.", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
+  const password = isPilot ? pilotPassword : demoPassword;
   if (!password) return NextResponse.next();
 
   const given = passwordFromHeader(req.headers.get("authorization"));

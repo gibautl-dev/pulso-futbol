@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ClassificationNote, Limitation } from "./SpParts";
 
 const SECTIONS = [
+  { href: "/pelota-parada/piloto", title: "Piloto de video (clips propios)", text: "Muestra visual privada con 11 clips recortados (Argentina–Benín y Brentford–Chelsea), salto a −2 s antes de la ejecución, velocidad 0,5×, revisión persistida y exportación JSON." },
   { href: "/pelota-parada/ideas", title: "Ideas", text: "Repositorio de jugadas de pelota parada de los mejores equipos de las ligas top. Elegís ligas y equipos, o pedís “Sugerir equipos (IA)”, y guardás cada video clasificado." },
   { href: "/pelota-parada/propios", title: "Jugadores propios", text: "Jugadores de la Selección en sus clubes. Ej.: todas las jugadas de pelota parada de Nico Paz de los últimos partidos." },
   { href: "/pelota-parada/selecciones", title: "Otras selecciones", text: "Ejecutantes y referentes de posibles rivales, para anticipar qué hacen en pelota parada." },
