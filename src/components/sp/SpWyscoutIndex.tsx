@@ -213,7 +213,7 @@ export function SpWyscoutIndex({
           target="_blank"
           rel="noopener noreferrer"
           data-testid="wyscout-open-link"
-          className={BTN_CLS + " border-[#c8ff3e55] text-[#c8ff3e] shrink-0"}
+          className={BTN_CLS + " border-[#c8ff3e55] text-[#c8ff3e] !whitespace-normal text-left max-w-full leading-snug"}
         >
           Abrir Wyscout (requiere sesión, no abre el clip directamente) ↗
         </a>
