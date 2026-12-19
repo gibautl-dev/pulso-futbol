@@ -249,7 +249,21 @@ export function SpArsenalCornersBlock({
                       </div>
                     ))}
                   </div>
-                  <p className="text-[10.5px] text-[#8DA3B8] italic mt-2">
+                  <div
+                    data-testid={`arsenal-example-${idea.id}`}
+                    className="mt-2 rounded border border-[#2D4660] bg-[#0D1622] px-2.5 py-2 text-[11px]"
+                  >
+                    <div className="font-semibold text-[#9FD3FF] mb-0.5">
+                      Ejemplo ilustrativo hipotético para ensayar
+                    </div>
+                    <p className="text-[#E3EEF8] font-medium leading-snug">
+                      {idea.argentinaAdaptation.illustrativeExample}
+                    </p>
+                    <p className="text-[10px] text-[#8FA8BF] italic mt-1">
+                      {idea.argentinaAdaptation.illustrativeDisclaimer}
+                    </p>
+                  </div>
+                  <p className="text-[10.5px] text-[#8DA3B8] italic mt-1.5">
                     {idea.argentinaAdaptation.validationNote}
                   </p>
                 </div>
@@ -384,6 +398,11 @@ export function SpArsenalCornersBlock({
                 <div>
                   <strong className="text-[#7CC4FF]">Perfiles Argentina (CT):</strong>{" "}
                   {item.argentinaAdaptation.profiles.map((p) => `${p.role}: ${p.profile}`).join(" · ")}
+                </div>
+                <div className="rounded border border-[#263C52] bg-[#0F1722] px-2.5 py-1.5 text-[11px]">
+                  <strong className="text-[#9FD3FF]">Ejemplo ilustrativo hipotético:</strong>{" "}
+                  <span className="text-[#E3EEF8]">{item.argentinaAdaptation.illustrativeExample}</span>{" "}
+                  <span className="text-[#8FA8BF] italic">({item.argentinaAdaptation.illustrativeDisclaimer})</span>
                 </div>
               </div>
             </div>

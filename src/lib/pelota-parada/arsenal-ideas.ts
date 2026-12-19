@@ -31,6 +31,8 @@ export interface ArsenalCornerIdea {
   argentinaAdaptation: {
     summary: string;
     profiles: ArsenalProfileSlot[];
+    illustrativeExample: string;
+    illustrativeDisclaimer: string;
     validationNote: string;
   };
 }
@@ -83,6 +85,8 @@ export const ARSENAL_CORNER_IDEAS: ArsenalCornerIdea[] = [
         { role: "Anticipo 1.er palo", profile: "Central o mediocampista explosivo con timing aéreo" },
         { role: "Fijador área chica", profile: "Perfil físico fijando referencia cercana al arquero" },
       ],
+      illustrativeExample: "Mac Allister lanza y Cuti Romero anticipa al primer palo.",
+      illustrativeDisclaimer: "Ejemplo ilustrativo hipotético para ensayar (sujeto a criterio del CT; no afirma convocatoria ni disponibilidad).",
       validationNote: "Perfiles orientativos; asignación de nombres sujeta a criterio y validación del cuerpo técnico.",
     },
   },
@@ -116,6 +120,8 @@ export const ARSENAL_CORNER_IDEAS: ArsenalCornerIdea[] = [
         { role: "Finalizador / desvío", profile: "1–2 perfiles de llegada frontal en área chica" },
         { role: "Cobertura rebote", profile: "Perfil rápido en medialuna para segunda pelota" },
       ],
+      illustrativeExample: "Messi lanza al segundo palo, Otamendi baja al centro y Lautaro Martínez cierra el desvío.",
+      illustrativeDisclaimer: "Ejemplo ilustrativo hipotético para ensayar (sujeto a criterio del CT; no afirma convocatoria ni disponibilidad).",
       validationNote: "Perfiles orientativos; asignación de nombres sujeta a criterio y validación del cuerpo técnico.",
     },
   },
@@ -149,6 +155,8 @@ export const ARSENAL_CORNER_IDEAS: ArsenalCornerIdea[] = [
         { role: "Pantalla central", profile: "Perfil físico fijando al perseguidor en el centro" },
         { role: "Cabeceador liberado", profile: "Central dominante entrando en carrera desde atrás" },
       ],
+      illustrativeExample: "Mac Allister lanza, Julián Álvarez y Lautaro arrastran marcas y Cuti Romero llega liberado atrás.",
+      illustrativeDisclaimer: "Ejemplo ilustrativo hipotético para ensayar (sujeto a criterio del CT; no afirma convocatoria ni disponibilidad).",
       validationNote: "Perfiles orientativos; asignación de nombres sujeta a criterio y validación del cuerpo técnico.",
     },
   },
@@ -182,6 +190,8 @@ export const ARSENAL_CORNER_IDEAS: ArsenalCornerIdea[] = [
         { role: "Cabeceador principal", profile: "Perfil dominante atacando el palo opuesto en carrera" },
         { role: "Cazador de rebote", profile: "Perfil atento al rebote corto del arquero" },
       ],
+      illustrativeExample: "Messi lanza en espejo desde la otra esquina con esos arrastres y Cuti Romero ataca el segundo palo.",
+      illustrativeDisclaimer: "Ejemplo ilustrativo hipotético para ensayar (sujeto a criterio del CT; no afirma convocatoria ni disponibilidad).",
       validationNote: "Perfiles orientativos; asignación de nombres sujeta a criterio y validación del cuerpo técnico.",
     },
   },
