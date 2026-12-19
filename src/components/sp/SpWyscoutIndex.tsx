@@ -1074,6 +1074,13 @@ export function SpWyscoutIndex({
                   onSetPeriodOverride={handleSetPeriodOverride}
                 />
               )}
+              <SpWyscoutRowDiscovery
+                item={item}
+                candidates={item.id ? candidatesByEventId[item.id] ?? [] : []}
+                busyCandidateId={busyCandidateId}
+                onConfirm={handleConfirmCandidate}
+                onReject={handleRejectCandidate}
+              />
               </article>
             );
           })}

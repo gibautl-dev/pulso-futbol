@@ -19,7 +19,7 @@ import {
 // Motor de búsqueda y vinculación automática de videos públicos para el índice privado.
 // Nunca accede a Wyscout, nunca descarga ni incrusta medios y no contiene datos del índice en código.
 
-const FETCH_TIMEOUT_MS = 7500;
+const FETCH_TIMEOUT_MS = 4500;
 const USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
@@ -637,12 +637,39 @@ function matchesBothTeams(textFold: string, homeAliases: string[], awayAliases: 
   return hasHome && hasAway;
 }
 
+const EXCLUDED_WRONG_COMPETITION_RE =
+  /\b(world\s+cup|copa\s+mundial|mundial\s+de\s+la\s+fifa|eliminatorias|copa\s+am[eé]rica|world\s+cup\s+qualifiers)\b/i;
+
 function isYearCompatible(media: DiscoveredMedia, matchYear: string | null): boolean {
   if (!matchYear) return true;
   const pubYear = media.published_at ? extractYearFromDate(media.published_at) : null;
   if (pubYear && pubYear !== matchYear) return false;
   const titleYears: string[] = media.title.match(/\b(19\d{2}|20\d{2})\b/g) ?? [];
   if (titleYears.length > 0 && !titleYears.includes(matchYear)) return false;
+  return true;
+}
+
+function isScoreAndCompetitionCompatible(media: DiscoveredMedia, item: WyscoutIndexItem): boolean {
+  if (media.is_known_match_summary) return true;
+  if (EXCLUDED_WRONG_COMPETITION_RE.test(media.title)) return false;
+  const allowedScores = new Set<string>();
+  const addScore = (s: string | null | undefined) => {
+    if (!s) return;
+    const m = s.match(/(\d+)\s*[-–:]\s*(\d+)/);
+    if (!m) return;
+    allowedScores.add(m[1] + "-" + m[2]);
+    allowedScores.add(m[2] + "-" + m[1]);
+  };
+  addScore(item.resultado);
+  addScore(item.partido_metadata?.marcador_oficial);
+  addScore(item.partido_metadata?.marcador_proveedor);
+  if (allowedScores.size === 0) return true;
+  const matches = media.title.matchAll(/(?:^|[\s(|\[.,])(\d)\s*[-–]\s*(\d)(?=$|[\s)|\].,!])/g);
+  const found: string[] = [];
+  for (const m of matches) found.push(m[1] + "-" + m[2]);
+  if (found.length > 0 && !found.some((s) => allowedScores.has(s))) {
+    return false;
+  }
   return true;
 }
 
@@ -704,6 +731,9 @@ export function evaluateMediaForEvent(
   if (!media.is_known_match_summary && !isYearCompatible(media, matchYear)) {
     return null;
   }
+  if (!isScoreAndCompetitionCompatible(media, item)) {
+    return null;
+  }
 
   const typeKws = eventTypeKeywords(item.tipo);
   const exec1 = executorSurname(item.ejecutante);
@@ -763,21 +793,28 @@ export function evaluateMediaForEvent(
     }
   }
 
-  // 2) Candidato a revisar: menciona ejecutante o tipo de pelota parada en un video del partido, sin timestamp puntual.
-  const mentionsType = typeKws.some((k) => textFold.includes(k));
-  const mentionsExec = execs.some((ex) => textFold.includes(ex));
-  if (mentionsExec || (mentionsType && !HIGHLIGHT_WORDS_RE.test(media.title))) {
-    return {
-      classification: "candidato",
-      timestamp_seconds: null,
-      confidence: trusted ? "medium" : "low",
-      evidence:
-        "Video público del partido" +
-        (media.source_channel ? " (" + media.source_channel + ")" : "") +
-        " con mención de " +
-        (mentionsExec ? "ejecutante" : item.tipo) +
-        ", sin timestamp puntual verificado de esta jugada.",
-    };
+  // 2) Candidato a revisar: SOLO si NO es un resumen general del partido y el TÍTULO apunta específicamente
+  //    al ejecutante + tipo de acción o minuto de esa jugada (nunca coincidencia genérica de tipo sobre resúmenes).
+  const isGeneralSummary = Boolean(media.is_known_match_summary) || HIGHLIGHT_WORDS_RE.test(media.title);
+  if (!isGeneralSummary) {
+    const titleFold = normalizeFold(media.title);
+    const titleMentionsType = typeKws.some((k) => titleFold.includes(k));
+    const titleMentionsExec = execs.some((ex) => titleFold.includes(ex));
+    const titleMentionsMin =
+      minInt !== null && new RegExp("\\b(" + minInt + "|" + (minInt + 1) + ")['’]?\\b").test(titleFold);
+    if ((titleMentionsExec && titleMentionsType) || (titleMentionsExec && titleMentionsMin) || (titleMentionsType && titleMentionsMin)) {
+      return {
+        classification: "candidato",
+        timestamp_seconds: null,
+        confidence: trusted ? "medium" : "low",
+        evidence:
+          "Clip/video específico del partido" +
+          (media.source_channel ? " (" + media.source_channel + ")" : "") +
+          " cuyo título coincide con " +
+          (titleMentionsExec ? "ejecutante y acción/minuto" : item.tipo + " y minuto") +
+          ", sin timestamp puntual verificado.",
+      };
+    }
   }
 
   // 3) Resumen del partido: sin timestamp puntual asignado.
@@ -949,108 +986,138 @@ export async function runWyscoutVideoDiscovery(
     }
   > = {};
 
-  for (const [partido, matchItems] of itemsByMatch.entries()) {
-    const { homeAliases, awayAliases, ytQueries, webQuery } = buildMatchQueries(partido, matchItems);
-    const mediaByCanonical = new Map<string, DiscoveredMedia>();
+  async function runInBatches<T>(tasks: Array<() => Promise<T>>, batchSize = 15): Promise<T[]> {
+    const results: T[] = [];
+    for (let i = 0; i < tasks.length; i += batchSize) {
+      const slice = tasks.slice(i, i + batchSize);
+      const chunk = await Promise.all(slice.map((fn) => fn()));
+      results.push(...chunk);
+    }
+    return results;
+  }
 
-    // 1) Recursos ya verificados de ese partido (sp_wyscout_match_resources)
-    for (const res of resourcesByMatch.get(partido) ?? []) {
-      const canonical = canonicalizeVideoUrl(res.url);
-      if (!canonical) continue;
-      const ytId = extractYouTubeId(res.url);
-      let title = res.label;
-      let channel = res.fuente;
-      let desc = res.nota ?? "";
-      let duration: number | null = null;
-      let chapters: Array<{ seconds: number; label: string }> = [];
-      let arAvailable = true;
-      if (ytId) {
-        const [oembed, watch] = await Promise.all([fetchYouTubeOEmbed(ytId), inspectYouTubeWatchPage(ytId)]);
-        if (oembed?.title) title = oembed.title;
-        if (oembed?.author_name && !channel) channel = oembed.author_name;
-        if (watch) {
-          arAvailable = watch.arAvailable;
-          if (watch.description) {
-            desc = watch.description;
-            chapters = parseChaptersFromDescription(watch.description);
+  const mediaByMatch = new Map<string, { homeAliases: string[]; awayAliases: string[]; mediaList: DiscoveredMedia[] }>();
+
+  await Promise.all(
+    Array.from(itemsByMatch.entries()).map(async ([partido, matchItems]) => {
+      const { homeAliases, awayAliases, ytQueries, webQuery } = buildMatchQueries(partido, matchItems);
+      const mediaByCanonical = new Map<string, DiscoveredMedia>();
+
+      await Promise.all(
+        (resourcesByMatch.get(partido) ?? []).map(async (res) => {
+          const canonical = canonicalizeVideoUrl(res.url);
+          if (!canonical) return;
+          const ytId = extractYouTubeId(res.url);
+          let title = res.label;
+          let channel = res.fuente;
+          let desc = "";
+          let duration: number | null = null;
+          let chapters: Array<{ seconds: number; label: string }> = [];
+          let arAvailable = true;
+          if (ytId) {
+            const [oembed, watch] = await Promise.all([fetchYouTubeOEmbed(ytId), inspectYouTubeWatchPage(ytId)]);
+            if (oembed?.title) title = oembed.title;
+            if (oembed?.author_name && !channel) channel = oembed.author_name;
+            if (watch) {
+              arAvailable = watch.arAvailable;
+              if (watch.description) {
+                desc = watch.description;
+                chapters = parseChaptersFromDescription(watch.description);
+              }
+              duration = watch.durationSeconds;
+            }
           }
-          duration = watch.durationSeconds;
+          mediaByCanonical.set(canonical, {
+            url: ytId ? "https://www.youtube.com/watch?v=" + ytId : res.url,
+            canonical_url: canonical,
+            source: "match_resource",
+            source_channel: channel,
+            title,
+            description: desc,
+            published_at: null,
+            duration_seconds: duration,
+            ar_available: arAvailable,
+            chapters,
+            is_known_match_summary: true,
+          });
+        }),
+      );
+
+      const ytFromVerified = new Set<string>();
+      for (const mit of matchItems) {
+        for (const link of mit.enlaces_externos ?? []) {
+          const ytId = extractYouTubeId(link.url);
+          if (ytId && !mediaByCanonical.has("youtube:" + ytId)) ytFromVerified.add(ytId);
         }
       }
-      mediaByCanonical.set(canonical, {
-        url: ytId ? "https://www.youtube.com/watch?v=" + ytId : res.url,
-        canonical_url: canonical,
-        source: "match_resource",
-        source_channel: channel,
-        title,
-        description: desc,
-        published_at: null,
-        duration_seconds: duration,
-        ar_available: arAvailable,
-        chapters,
-        is_known_match_summary: true,
+      await Promise.all(
+        Array.from(ytFromVerified).map(async (ytId) => {
+          const [oembed, watch] = await Promise.all([fetchYouTubeOEmbed(ytId), inspectYouTubeWatchPage(ytId)]);
+          if (!oembed || (watch && !watch.arAvailable)) return;
+          mediaByCanonical.set("youtube:" + ytId, {
+            url: "https://www.youtube.com/watch?v=" + ytId,
+            canonical_url: "youtube:" + ytId,
+            source: "match_resource",
+            source_channel: oembed.author_name || null,
+            title: oembed.title,
+            description: watch?.description ?? "",
+            published_at: watch?.publishDate ?? null,
+            duration_seconds: watch?.durationSeconds ?? null,
+            ar_available: true,
+            chapters: watch?.description ? parseChaptersFromDescription(watch.description) : [],
+            is_known_match_summary: true,
+          });
+        }),
+      );
+
+      const [ytApiMedia, ytPublicMedia, webMedia] = await Promise.all([
+        youtubeLive() ? searchYouTubeApi(ytQueries, errors, partido) : Promise.resolve([]),
+        !youtubeLive() ? searchYouTubePublicHtml(ytQueries, errors, partido) : Promise.resolve([]),
+        searchDuckDuckGoPublic(webQuery, errors, partido),
+      ]);
+
+      for (const m of [...ytApiMedia, ...ytPublicMedia, ...webMedia]) {
+        if (!mediaByCanonical.has(m.canonical_url)) mediaByCanonical.set(m.canonical_url, m);
+      }
+
+      const toInspect = Array.from(mediaByCanonical.values())
+        .filter((m) => m.source !== "match_resource" && m.source !== "youtube_api" && extractYouTubeId(m.url))
+        .slice(0, 3);
+      await Promise.all(
+        toInspect.map(async (m) => {
+          const ytId = extractYouTubeId(m.url);
+          if (!ytId) return;
+          const watch = await inspectYouTubeWatchPage(ytId);
+          if (!watch) return;
+          m.ar_available = watch.arAvailable;
+          if (watch.description) {
+            m.description = watch.description;
+            m.chapters = parseChaptersFromDescription(watch.description);
+          }
+          if (watch.durationSeconds !== null) m.duration_seconds = watch.durationSeconds;
+          if (watch.publishDate) m.published_at = watch.publishDate;
+        }),
+      );
+
+      mediaByMatch.set(partido, {
+        homeAliases,
+        awayAliases,
+        mediaList: Array.from(mediaByCanonical.values()),
       });
-    }
+    }),
+  );
 
-    // 2) Enlaces de YouTube ya verificados en otro evento del mismo partido (si el video base es resumen oficial)
-    for (const mit of matchItems) {
-      for (const link of mit.enlaces_externos ?? []) {
-        const ytId = extractYouTubeId(link.url);
-        if (!ytId) continue;
-        const canonical = "youtube:" + ytId;
-        if (mediaByCanonical.has(canonical)) continue;
-        const [oembed, watch] = await Promise.all([fetchYouTubeOEmbed(ytId), inspectYouTubeWatchPage(ytId)]);
-        if (!oembed) continue;
-        if (watch && !watch.arAvailable) continue;
-        mediaByCanonical.set(canonical, {
-          url: "https://www.youtube.com/watch?v=" + ytId,
-          canonical_url: canonical,
-          source: "match_resource",
-          source_channel: oembed.author_name || null,
-          title: oembed.title,
-          description: watch?.description ?? "",
-          published_at: watch?.publishDate ?? null,
-          duration_seconds: watch?.durationSeconds ?? null,
-          ar_available: true,
-          chapters: watch?.description ? parseChaptersFromDescription(watch.description) : [],
-          is_known_match_summary: true,
-        });
-      }
-    }
+  const nowIso = new Date().toISOString();
+  const bulkInserts: Array<Record<string, unknown>> = [];
+  const candidatePatches: Array<() => Promise<unknown>> = [];
+  const indexPatches: Array<() => Promise<unknown>> = [];
 
-    // 3) Búsqueda en vivo (YouTube Data API v3 si hay key; si no, búsqueda pública YouTube HTML + web pública)
-    const [ytApiMedia, ytPublicMedia, webMedia] = await Promise.all([
-      youtubeLive() ? searchYouTubeApi(ytQueries, errors, partido) : Promise.resolve([]),
-      !youtubeLive() ? searchYouTubePublicHtml(ytQueries, errors, partido) : Promise.resolve([]),
-      searchDuckDuckGoPublic(webQuery, errors, partido),
-    ]);
+  for (const [partido, matchItems] of itemsByMatch.entries()) {
+    const matchData = mediaByMatch.get(partido);
+    const homeAliases = matchData?.homeAliases ?? [];
+    const awayAliases = matchData?.awayAliases ?? [];
+    const matchMediaList = matchData?.mediaList ?? [];
 
-    for (const m of [...ytApiMedia, ...ytPublicMedia, ...webMedia]) {
-      if (!mediaByCanonical.has(m.canonical_url)) {
-        mediaByCanonical.set(m.canonical_url, m);
-      }
-    }
-
-    const toInspect = Array.from(mediaByCanonical.values())
-      .filter((m) => m.source !== "match_resource" && m.source !== "youtube_api" && extractYouTubeId(m.url))
-      .slice(0, 3);
-    await Promise.all(
-      toInspect.map(async (m) => {
-        const ytId = extractYouTubeId(m.url);
-        if (!ytId) return;
-        const watch = await inspectYouTubeWatchPage(ytId);
-        if (!watch) return;
-        m.ar_available = watch.arAvailable;
-        if (watch.description) {
-          m.description = watch.description;
-          m.chapters = parseChaptersFromDescription(watch.description);
-        }
-        if (watch.durationSeconds !== null) m.duration_seconds = watch.durationSeconds;
-        if (watch.publishDate) m.published_at = watch.publishDate;
-      }),
-    );
-
-    const matchMediaList = Array.from(mediaByCanonical.values());
     const matchStats = {
       total: matchItems.length,
       already_verified: 0,
@@ -1061,19 +1128,18 @@ export async function runWyscoutVideoDiscovery(
       media_found: matchMediaList.length,
     };
 
-    const nowIso = new Date().toISOString();
     for (const item of matchItems) {
       if (!item.id) continue;
       if (alreadyVerifiedIds.has(item.id)) {
         matchStats.already_verified++;
         if (item.discovery_status !== "verificado") {
-          await sbRest("sp_wyscout_index?id=eq." + encodeURIComponent(item.id), {
-            method: "PATCH",
-            body: JSON.stringify({
-              discovery_status: "verificado",
-              discovery_last_checked_at: nowIso,
+          const itemId = item.id;
+          indexPatches.push(() =>
+            sbRest("sp_wyscout_index?id=eq." + encodeURIComponent(itemId), {
+              method: "PATCH",
+              body: JSON.stringify({ discovery_status: "verificado", discovery_last_checked_at: nowIso }),
             }),
-          });
+          );
         }
         continue;
       }
@@ -1093,27 +1159,21 @@ export async function runWyscoutVideoDiscovery(
         const existing = existingByPair.get(pairKey);
 
         if (existing) {
-          // REGLA CRÍTICA 1: Nunca reponer rechazados
-          if (existing.rejected_by_user || existing.classification === "descartado") {
-            continue;
-          }
-          // REGLA CRÍTICA 2: Nunca pisar confirmados por usuario
-          if (existing.confirmed_by_user) {
-            continue;
-          }
-          // REGLA CRÍTICA 3: Nunca pisar, degradar a 'resumen' ni promover a 'verificado' un candidato manual o curado con timestamp
+          if (existing.rejected_by_user || existing.classification === "descartado") continue;
+          if (existing.confirmed_by_user) continue;
+
           const isProtectedManualCandidate =
             existing.source === "manual" ||
             (existing.classification === "candidato" && existing.timestamp_seconds !== null);
 
           if (isProtectedManualCandidate) {
-            await sbRest("sp_wyscout_video_candidates?id=eq." + encodeURIComponent(existing.id), {
-              method: "PATCH",
-              body: JSON.stringify({
-                last_checked_at: nowIso,
-                updated_at: nowIso,
+            const existingId = existing.id;
+            candidatePatches.push(() =>
+              sbRest("sp_wyscout_video_candidates?id=eq." + encodeURIComponent(existingId), {
+                method: "PATCH",
+                body: JSON.stringify({ last_checked_at: nowIso, updated_at: nowIso }),
               }),
-            });
+            );
             continue;
           }
 
@@ -1129,20 +1189,23 @@ export async function runWyscoutVideoDiscovery(
               ? buildTimestampedUrl(media.url, ev.timestamp_seconds)
               : existing.url;
 
-          await sbRest("sp_wyscout_video_candidates?id=eq." + encodeURIComponent(existing.id), {
-            method: "PATCH",
-            body: JSON.stringify({
-              url: nextUrl,
-              title: media.title || existing.title,
-              source_channel: media.source_channel || existing.source_channel,
-              classification: nextClass,
-              timestamp_seconds: nextClass === "verificado" ? ev.timestamp_seconds : existing.timestamp_seconds,
-              evidence: ev.evidence,
-              confidence: ev.confidence,
-              last_checked_at: nowIso,
-              updated_at: nowIso,
+          const existingId = existing.id;
+          candidatePatches.push(() =>
+            sbRest("sp_wyscout_video_candidates?id=eq." + encodeURIComponent(existingId), {
+              method: "PATCH",
+              body: JSON.stringify({
+                url: nextUrl,
+                title: media.title || existing.title,
+                source_channel: media.source_channel || existing.source_channel,
+                classification: nextClass,
+                timestamp_seconds: nextClass === "verificado" ? ev.timestamp_seconds : existing.timestamp_seconds,
+                evidence: ev.evidence,
+                confidence: ev.confidence,
+                last_checked_at: nowIso,
+                updated_at: nowIso,
+              }),
             }),
-          });
+          );
           continue;
         }
 
@@ -1151,50 +1214,42 @@ export async function runWyscoutVideoDiscovery(
             ? buildTimestampedUrl(media.url, ev.timestamp_seconds)
             : media.url;
 
-        const insertRes = await sbRest("sp_wyscout_video_candidates", {
-          method: "POST",
-          headers: { Prefer: "return=representation" },
-          body: JSON.stringify({
-            event_id: item.id,
-            url: finalUrl,
-            canonical_url: media.canonical_url,
-            source: media.source,
-            source_channel: media.source_channel,
-            title: media.title || null,
-            classification: ev.classification,
-            timestamp_seconds: ev.timestamp_seconds,
-            evidence: ev.evidence,
-            confidence: ev.confidence,
-            confirmed_by_user: false,
-            rejected_by_user: false,
-            last_checked_at: nowIso,
-            updated_at: nowIso,
-          }),
-        });
+        const rowPayload = {
+          event_id: item.id,
+          url: finalUrl,
+          canonical_url: media.canonical_url,
+          source: media.source,
+          source_channel: media.source_channel,
+          title: media.title || null,
+          classification: ev.classification,
+          timestamp_seconds: ev.timestamp_seconds,
+          evidence: ev.evidence,
+          confidence: ev.confidence,
+          confirmed_by_user: false,
+          rejected_by_user: false,
+          last_checked_at: nowIso,
+          updated_at: nowIso,
+        };
+        bulkInserts.push(rowPayload);
+        newCandidatesCount++;
 
-        if (insertRes.ok) {
-          newCandidatesCount++;
-          const created = (await insertRes.json()) as WyscoutVideoCandidate[];
-          if (Array.isArray(created) && created[0]) {
-            existingByPair.set(pairKey, created[0]);
-            const list = existingByEvent.get(item.id) ?? [];
-            list.push(created[0]);
-            existingByEvent.set(item.id, list);
-          }
+        const syntheticCand: WyscoutVideoCandidate = {
+          id: "pending-" + pairKey,
+          ...rowPayload,
+        };
+        existingByPair.set(pairKey, syntheticCand);
+        const list = existingByEvent.get(item.id) ?? [];
+        list.push(syntheticCand);
+        existingByEvent.set(item.id, list);
 
-          if (ev.classification === "verificado" && ev.timestamp_seconds !== null) {
-            const currentLinks = normalizeExternalLinks(item.enlaces_externos);
-            if (!currentLinks.some((l) => l.url === finalUrl)) {
-              const label =
-                "Ver jugada · " + (media.source_channel || "Video") + " " + formatSecondsClock(ev.timestamp_seconds);
-              const updatedLinks: WyscoutExternalLink[] = [...currentLinks, { label, url: finalUrl }];
-              await sbRest("sp_wyscout_index?id=eq." + encodeURIComponent(item.id), {
-                method: "PATCH",
-                body: JSON.stringify({ enlaces_externos: updatedLinks }),
-              });
-              item.enlaces_externos = updatedLinks;
-              autoLinkedCount++;
-            }
+        if (ev.classification === "verificado" && ev.timestamp_seconds !== null) {
+          const currentLinks = normalizeExternalLinks(item.enlaces_externos);
+          if (!currentLinks.some((l) => l.url === finalUrl)) {
+            const label =
+              "Ver jugada · " + (media.source_channel || "Video") + " " + formatSecondsClock(ev.timestamp_seconds);
+            const updatedLinks: WyscoutExternalLink[] = [...currentLinks, { label, url: finalUrl }];
+            item.enlaces_externos = updatedLinks;
+            autoLinkedCount++;
           }
         }
       }
@@ -1226,18 +1281,36 @@ export async function runWyscoutVideoDiscovery(
         matchStats.sin_coincidencia++;
       }
 
-      await sbRest("sp_wyscout_index?id=eq." + encodeURIComponent(item.id), {
-        method: "PATCH",
-        body: JSON.stringify({
-          discovery_status: finalStatus,
-          discovery_last_checked_at: nowIso,
-          discovery_note: note,
+      const itemId = item.id;
+      const itemLinks = item.enlaces_externos;
+      indexPatches.push(() =>
+        sbRest("sp_wyscout_index?id=eq." + encodeURIComponent(itemId), {
+          method: "PATCH",
+          body: JSON.stringify({
+            discovery_status: finalStatus,
+            discovery_last_checked_at: nowIso,
+            discovery_note: note,
+            ...(finalStatus === "verificado" && itemLinks ? { enlaces_externos: itemLinks } : {}),
+          }),
         }),
-      });
+      );
     }
 
     perMatchSummary[partido] = matchStats;
   }
+
+  if (bulkInserts.length > 0) {
+    for (let i = 0; i < bulkInserts.length; i += 80) {
+      const chunk = bulkInserts.slice(i, i + 80);
+      await sbRest("sp_wyscout_video_candidates?on_conflict=event_id,canonical_url", {
+        method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates" },
+        body: JSON.stringify(chunk),
+      });
+    }
+  }
+  await runInBatches(candidatePatches, 15);
+  await runInBatches(indexPatches, 15);
 
   const allCandidatesAfter = await listWyscoutVideoCandidatesSafe();
   const descartadoCount = allCandidatesAfter.filter((c) => c.rejected_by_user || c.classification === "descartado").length;

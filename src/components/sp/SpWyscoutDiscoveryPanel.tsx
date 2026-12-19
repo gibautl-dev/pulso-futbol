@@ -305,7 +305,9 @@ export function SpWyscoutRowDiscovery({
                     data-testid="wyscout-candidate-review-link"
                     className="text-[11px] font-semibold px-2 py-1 rounded border border-[#7c6bff66] bg-[#7c6bff16] text-[#c9c3ff] hover:bg-[#7c6bff28] transition-colors shrink-0"
                   >
-                    Revisar ↗
+                    {c.timestamp_seconds !== null
+                      ? "Revisar video · " + (c.source_channel || c.source) + " " + formatClock(c.timestamp_seconds) + " ↗"
+                      : "Revisar video ↗"}
                   </a>
                 </div>
 
