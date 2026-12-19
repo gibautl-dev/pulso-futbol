@@ -141,6 +141,7 @@ export function SpWyscoutLocalViewer({
 
   const inverted = Boolean(perspectiveTeam && perspectiveTeam !== activeItem.seleccion_referencia);
   const shownTeam = inverted && perspectiveTeam ? perspectiveTeam : activeItem.seleccion_referencia;
+  const shownRival = inverted ? activeItem.seleccion_referencia : activeItem.rival;
   const shownFase = inverted ? flipPhase(activeItem.fase) : activeItem.fase;
 
   function seekTo(sec: number, label: string) {
@@ -234,7 +235,7 @@ export function SpWyscoutLocalViewer({
 
   return (
     <div
-      className="rounded-xl border border-[#c8ff3e55] bg-[#0b0b10] p-3.5 sm:p-4 flex flex-col gap-3"
+      className="rounded-xl border border-[#c8ff3e55] bg-[#0b0b10] p-3.5 sm:p-4 flex flex-col gap-3 max-w-full overflow-x-hidden"
       data-testid="wyscout-local-viewer"
       data-match-key={matchKey}
     >
@@ -247,7 +248,7 @@ export function SpWyscoutLocalViewer({
           </div>
           <div className="text-[12px] text-[#ededf2] flex items-center gap-2 flex-wrap" data-testid="lv-active-ref">
             <span className="font-mono font-bold text-[#c8ff3e]">{activeItem.tiempo_mmss}</span>
-            <span>{shownTeam} vs {activeItem.rival}</span>
+            <span>{shownTeam} vs {shownRival}</span>
             <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#181822] border border-[#2b2b38]">
               {activeItem.resultado}
             </span>
@@ -371,7 +372,7 @@ export function SpWyscoutLocalViewer({
                 accept="video/*"
                 data-testid="lv-file-full"
                 onChange={(e) => handleFileChange("full", e.target.files)}
-                className="text-[11.5px] text-[#B8B8C6] file:mr-2 file:rounded-md file:border file:border-[#2f2f3d] file:bg-[#181822] file:px-2.5 file:py-1 file:text-[11.5px] file:text-[#ededf2] file:cursor-pointer max-w-full"
+                className="text-[11.5px] text-[#B8B8C6] file:mr-2 file:rounded-md file:border file:border-[#2f2f3d] file:bg-[#181822] file:px-2.5 file:py-1 file:text-[11.5px] file:text-[#ededf2] file:cursor-pointer w-full max-w-full min-w-0"
               />
               {links.fullUrl && (
                 <span className="text-[11px] text-[#c8ff3e]" data-testid="lv-linked-status">
@@ -412,7 +413,7 @@ export function SpWyscoutLocalViewer({
                 accept="video/*"
                 data-testid="lv-file-1T"
                 onChange={(e) => handleFileChange("1T", e.target.files)}
-                className="text-[11px] text-[#B8B8C6] file:mr-2 file:rounded-md file:border file:border-[#2f2f3d] file:bg-[#181822] file:px-2 file:py-1 file:text-[11px] file:text-[#ededf2] file:cursor-pointer max-w-full"
+                className="text-[11px] text-[#B8B8C6] file:mr-2 file:rounded-md file:border file:border-[#2f2f3d] file:bg-[#181822] file:px-2 file:py-1 file:text-[11px] file:text-[#ededf2] file:cursor-pointer w-full max-w-full min-w-0"
               />
               {links.t1Url && (
                 <span className="text-[11px] text-[#c8ff3e]" data-testid="lv-linked-1T">
@@ -441,7 +442,7 @@ export function SpWyscoutLocalViewer({
                 accept="video/*"
                 data-testid="lv-file-2T"
                 onChange={(e) => handleFileChange("2T", e.target.files)}
-                className="text-[11px] text-[#B8B8C6] file:mr-2 file:rounded-md file:border file:border-[#2f2f3d] file:bg-[#181822] file:px-2 file:py-1 file:text-[11px] file:text-[#ededf2] file:cursor-pointer max-w-full"
+                className="text-[11px] text-[#B8B8C6] file:mr-2 file:rounded-md file:border file:border-[#2f2f3d] file:bg-[#181822] file:px-2 file:py-1 file:text-[11px] file:text-[#ededf2] file:cursor-pointer w-full max-w-full min-w-0"
               />
               {links.t2Url && (
                 <span className="text-[11px] text-[#c8ff3e]" data-testid="lv-linked-2T">
