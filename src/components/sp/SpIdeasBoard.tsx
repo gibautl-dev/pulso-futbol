@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import { LEAGUES, leagueName, SUGGESTION_LABEL, type SpWatchTeam } from "@/lib/sp/catalog";
 import type { PilotEvent } from "@/lib/pelota-parada/piloto-domain";
 import { ClassificationNote, FilterBar, IdeasRepo, Limitation, VideoSearch, type Filters } from "./SpParts";
+import type { ArsenalCornerId } from "@/lib/pelota-parada/arsenal-ideas";
+import { SpArsenalCornersBlock } from "./SpArsenalCornersBlock";
 import { SpVerifiedClips } from "./SpVerifiedClips";
 
 type Suggestion = { league: string; team: string; why: string };
 
-export function SpIdeasBoard({ initialTeam, verifiedClubEvents = [] }: { initialTeam?: string; verifiedClubEvents?: PilotEvent[] }) {
+export function SpIdeasBoard({ initialTeam, verifiedClubEvents = [], initialSavedArsenalKeys = [] }: { initialTeam?: string; verifiedClubEvents?: PilotEvent[]; initialSavedArsenalKeys?: ArsenalCornerId[] }) {
   const [leagues, setLeagues] = useState<string[]>(["premier"]);
   const [watch, setWatch] = useState<SpWatchTeam[]>([]);
   const [active, setActive] = useState<{ team: string; league: string } | null>(initialTeam ? { team: initialTeam, league: LEAGUES.find((l) => l.teams.includes(initialTeam))?.id ?? "otra" } : null);
@@ -55,6 +57,7 @@ export function SpIdeasBoard({ initialTeam, verifiedClubEvents = [] }: { initial
         </div>
         <span className="st lime">Videos públicos reales · sin métricas</span>
       </div>
+      <SpArsenalCornersBlock initialSavedKeys={initialSavedArsenalKeys} />
       <SpVerifiedClips
         title="Ideas con video verificado (Clubes)"
         subtitle="Clips privados recortados de clubes (sin mezclar selecciones) con acceso directo a Preparación, Ejecución y Resolución"
