@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { WyscoutExternalLink, WyscoutIndexItem, WyscoutMatchResource } from "@/lib/pelota-parada/wyscout-index";
+import type { WyscoutDiscoverySummary, WyscoutExternalLink, WyscoutIndexItem, WyscoutMatchResource, WyscoutVideoCandidate } from "@/lib/pelota-parada/wyscout-index";
+import { effectiveDiscoveryStatus, SpWyscoutDiscoveryPanel, SpWyscoutRowDiscovery } from "./SpWyscoutDiscoveryPanel";
 import {
   displayMatchLabel,
   displayMatchScore,
@@ -136,14 +137,25 @@ function detectCloseCornerPairs(items: WyscoutIndexItem[]): CornerPair[] {
 }
 
 export function SpWyscoutIndex({
-  items,
+  items: initialItems,
   matchResources = [],
+  discoverySummary: initialDiscoverySummary = null,
+  candidatesByEventId: initialCandidatesByEventId = {},
   selectedRivalName,
 }: {
   items: WyscoutIndexItem[];
   matchResources?: WyscoutMatchResource[];
+  discoverySummary?: WyscoutDiscoverySummary | null;
+  candidatesByEventId?: Record<string, WyscoutVideoCandidate[]>;
   selectedRivalName?: string | null;
 }) {
+  const [items, setItems] = useState<WyscoutIndexItem[]>(initialItems);
+  const [discoverySummary, setDiscoverySummary] = useState<WyscoutDiscoverySummary | null>(initialDiscoverySummary);
+  const [candidatesByEventId, setCandidatesByEventId] = useState<Record<string, WyscoutVideoCandidate[]>>(initialCandidatesByEventId);
+  const [discoveryStatusFilter, setDiscoveryStatusFilter] = useState<string>("");
+  const [discoveryRunning, setDiscoveryRunning] = useState(false);
+  const [discoveryRunError, setDiscoveryRunError] = useState<string | null>(null);
+  const [busyCandidateId, setBusyCandidateId] = useState<string | null>(null);
   const selections = useMemo(
     () => Array.from(new Set(items.map((i) => i.seleccion_referencia))).sort((a, b) => a.localeCompare(b, "es")),
     [items],
@@ -364,6 +376,10 @@ export function SpWyscoutIndex({
           i.ejecutante_complementario !== ejecutante
         )
           return false;
+        if (discoveryStatusFilter) {
+          const evCands = i.id ? candidatesByEventId[i.id] ?? [] : [];
+          if (effectiveDiscoveryStatus(i, evCands) !== discoveryStatusFilter) return false;
+        }
         return true;
       })
       .sort((a, b) => {
@@ -375,7 +391,7 @@ export function SpWyscoutIndex({
         }
         return mmssToSec(a.tiempo_mmss) - mmssToSec(b.tiempo_mmss);
       });
-  }, [items, focusedRefKeys, dualModeActive, argUruRows, seleccion, partido, tipo, fase, dualPerspective, ejecutante, executantOptions]);
+  }, [items, focusedRefKeys, dualModeActive, argUruRows, seleccion, partido, tipo, fase, dualPerspective, ejecutante, executantOptions, discoveryStatusFilter, candidatesByEventId]);
 
   async function copyText(key: string, text: string) {
     try {
@@ -393,8 +409,104 @@ export function SpWyscoutIndex({
     setTipo("");
     setFase("");
     setEjecutante("");
+    setDiscoveryStatusFilter("");
     setFocusedRefKeys(null);
     setDualModeActive(false);
+  }
+
+  async function handleRunDiscoveryNow() {
+    setDiscoveryRunning(true);
+    setDiscoveryRunError(null);
+    try {
+      const res = await fetch("/api/pelota-parada/wyscout-index/discovery/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trigger: "manual" }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        items?: WyscoutIndexItem[];
+        discoverySummary?: WyscoutDiscoverySummary;
+        candidatesByEventId?: Record<string, WyscoutVideoCandidate[]>;
+      };
+      if (!res.ok || !data.ok) {
+        setDiscoveryRunError(data.error || "No se pudo completar la búsqueda (" + res.status + ").");
+        return;
+      }
+      if (Array.isArray(data.items)) setItems(data.items);
+      if (data.discoverySummary) setDiscoverySummary(data.discoverySummary);
+      if (data.candidatesByEventId) setCandidatesByEventId(data.candidatesByEventId);
+    } catch {
+      setDiscoveryRunError("Error de conexión ejecutando la búsqueda automática.");
+    } finally {
+      setDiscoveryRunning(false);
+    }
+  }
+
+  async function handleConfirmCandidate(eventId: string, candidateId: string, timestampInput: string) {
+    setBusyCandidateId(candidateId);
+    setDiscoveryRunError(null);
+    try {
+      const res = await fetch("/api/pelota-parada/wyscout-index/discovery/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "confirm",
+          eventId,
+          candidateId,
+          timestampSeconds: timestampInput.trim() ? timestampInput.trim() : null,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        items?: WyscoutIndexItem[];
+        discoverySummary?: WyscoutDiscoverySummary;
+        candidatesByEventId?: Record<string, WyscoutVideoCandidate[]>;
+      };
+      if (!res.ok || !data.ok) {
+        setDiscoveryRunError(data.error || "No se pudo confirmar el video.");
+        return;
+      }
+      if (Array.isArray(data.items)) setItems(data.items);
+      if (data.discoverySummary) setDiscoverySummary(data.discoverySummary);
+      if (data.candidatesByEventId) setCandidatesByEventId(data.candidatesByEventId);
+    } catch {
+      setDiscoveryRunError("Error de conexión confirmando el video.");
+    } finally {
+      setBusyCandidateId(null);
+    }
+  }
+
+  async function handleRejectCandidate(eventId: string, candidateId: string) {
+    setBusyCandidateId(candidateId);
+    setDiscoveryRunError(null);
+    try {
+      const res = await fetch("/api/pelota-parada/wyscout-index/discovery/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reject", eventId, candidateId }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        items?: WyscoutIndexItem[];
+        discoverySummary?: WyscoutDiscoverySummary;
+        candidatesByEventId?: Record<string, WyscoutVideoCandidate[]>;
+      };
+      if (!res.ok || !data.ok) {
+        setDiscoveryRunError(data.error || "No se pudo descartar el candidato.");
+        return;
+      }
+      if (Array.isArray(data.items)) setItems(data.items);
+      if (data.discoverySummary) setDiscoverySummary(data.discoverySummary);
+      if (data.candidatesByEventId) setCandidatesByEventId(data.candidatesByEventId);
+    } catch {
+      setDiscoveryRunError("Error de conexión descartando el candidato.");
+    } finally {
+      setBusyCandidateId(null);
+    }
   }
 
   const metadataByPartido = useMemo(() => {
@@ -490,6 +602,18 @@ export function SpWyscoutIndex({
           <b className="text-[#c8ff3e]">Ruta de consulta en Wyscout:</b> {CONSULT_PATH}
         </div>
       </div>
+
+      <SpWyscoutDiscoveryPanel
+        summary={discoverySummary}
+        running={discoveryRunning}
+        runError={discoveryRunError}
+        statusFilter={discoveryStatusFilter}
+        onStatusFilter={(v) => {
+          setFocusedRefKeys(null);
+          setDiscoveryStatusFilter(v);
+        }}
+        onRunNow={handleRunDiscoveryNow}
+      />
 
       {/* Destacados: (1) Vista dual Argentina–Uruguay sin duplicar y (2) Pares de córners */}
       <div className="grid gap-3 lg:grid-cols-2">

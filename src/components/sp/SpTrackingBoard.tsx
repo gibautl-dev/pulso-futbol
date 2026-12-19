@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { eventInvolvesTeam, isSameTeam, type PilotEvent } from "@/lib/pelota-parada/piloto-domain";
 import { KIND_LABEL, type SpEntity, type SpKind } from "@/lib/sp/catalog";
 import { ClassificationNote, FilterBar, IdeasRepo, Limitation, MetricsEmpty, VideoSearch, type Filters } from "./SpParts";
-import type { WyscoutIndexItem, WyscoutMatchResource } from "@/lib/pelota-parada/wyscout-index";
+import type { WyscoutDiscoverySummary, WyscoutIndexItem, WyscoutMatchResource, WyscoutVideoCandidate } from "@/lib/pelota-parada/wyscout-index";
 import { SpVerifiedClips } from "./SpVerifiedClips";
 import { SpWyscoutIndex } from "./SpWyscoutIndex";
 
@@ -60,12 +60,16 @@ export function SpTrackingBoard({
   pilotEvents = [],
   wyscoutItems = [],
   wyscoutMatchResources = [],
+  wyscoutDiscoverySummary = null,
+  wyscoutCandidatesByEventId = {},
 }: {
   mode: TrackingMode;
   initial?: string;
   pilotEvents?: PilotEvent[];
   wyscoutItems?: WyscoutIndexItem[];
   wyscoutMatchResources?: WyscoutMatchResource[];
+  wyscoutDiscoverySummary?: WyscoutDiscoverySummary | null;
+  wyscoutCandidatesByEventId?: Record<string, WyscoutVideoCandidate[]>;
 }) {
   const cfg = CFG[mode];
   const [entities, setEntities] = useState<SpEntity[] | null>(null);
@@ -259,7 +263,7 @@ export function SpTrackingBoard({
             />
           )}
           {mode === "rivales" && wyscoutItems.length > 0 && (
-            <SpWyscoutIndex items={wyscoutItems} matchResources={wyscoutMatchResources} selectedRivalName={current.name} />
+            <SpWyscoutIndex items={wyscoutItems} matchResources={wyscoutMatchResources} discoverySummary={wyscoutDiscoverySummary} candidatesByEventId={wyscoutCandidatesByEventId} selectedRivalName={current.name} />
           )}
           <div className="flex flex-col gap-3" data-testid={mode === "rivales" ? "sp-rivales-public" : undefined}>
             {mode === "rivales" && (
@@ -293,7 +297,7 @@ export function SpTrackingBoard({
             />
           )}
           {mode === "rivales" && wyscoutItems.length > 0 && (
-            <SpWyscoutIndex items={wyscoutItems} matchResources={wyscoutMatchResources} selectedRivalName={initial} />
+            <SpWyscoutIndex items={wyscoutItems} matchResources={wyscoutMatchResources} discoverySummary={wyscoutDiscoverySummary} candidatesByEventId={wyscoutCandidatesByEventId} selectedRivalName={initial} />
           )}
           <div className="card p-4 text-[12px] text-[#8A8A98]">Elegí {mode === "rivales" ? "un rival arriba" : "un jugador"} para consultar también la búsqueda pública externa (YouTube).</div>
         </div>
