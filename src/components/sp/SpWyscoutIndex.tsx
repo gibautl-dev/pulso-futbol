@@ -649,6 +649,25 @@ export function SpWyscoutIndex({
       </div>
 
       {/* Tabla / tarjetas responsivas */}
+      {activeViewerItem && (
+        <SpWyscoutLocalViewer
+          activeItem={activeViewerItem}
+          sameMatchItems={activeViewerSameMatch}
+          perspectiveTeam={dualModeActive ? dualPerspective : undefined}
+          links={mediaByMatch[getMatchKey(activeViewerItem)] ?? emptyMatchMediaLinks()}
+          matchCalibrations={syncState.calibrations[getMatchKey(activeViewerItem)] ?? {}}
+          periodOverrides={syncState.periodOverrides}
+          onSelectFile={handleSelectFile}
+          onSwitchMode={handleSwitchMode}
+          onUnlinkSlot={handleUnlinkSlot}
+          onSaveCalibration={handleSaveCalibration}
+          onClearCalibration={handleClearCalibration}
+          onSetPeriodOverride={handleSetPeriodOverride}
+          onSelectItem={(it) => setViewerRefKey(it.ref_key)}
+          onCloseAndRelease={handleCloseAndRelease}
+        />
+      )}
+
       {filtered.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[#323244] bg-[#0e0e12] p-4 text-[12px] text-[#8A8A98]">
           Sin referencias para estos filtros. Probá limpiar los filtros.
@@ -724,7 +743,12 @@ export function SpWyscoutIndex({
                   <button
                     type="button"
                     data-testid="wyscout-local-video-btn"
-                    onClick={() => setViewerRefKey(item.ref_key)}
+                    onClick={() => {
+                      setViewerRefKey(item.ref_key);
+                      requestAnimationFrame(() => {
+                        document.getElementById("wyscout-local-viewer-anchor")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                      });
+                    }}
                     className={
                       BTN_CLS +
                       (hasAnyMediaLinked(mediaByMatch[getMatchKey(item)])
