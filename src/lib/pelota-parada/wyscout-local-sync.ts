@@ -56,12 +56,24 @@ export function getDefaultPeriod(mmss: string): MatchPeriod | null {
   return null; // 45:00..49:xx requires explicit confirmation
 }
 
+export function getContrastedPeriod(
+  item: Pick<WyscoutIndexItem, "periodo_contrastado">,
+): MatchPeriod | null {
+  return item.periodo_contrastado === "1T" || item.periodo_contrastado === "2T" ? item.periodo_contrastado : null;
+}
+
+/**
+ * Prioridad: corrección local de sesión > período contrastado (dato verificado) > período por reloj.
+ * Una referencia 45+ sin contraste ni corrección local sigue devolviendo null (bloqueo hasta confirmar).
+ */
 export function resolvePeriod(
-  item: Pick<WyscoutIndexItem, "ref_key" | "tiempo_mmss">,
+  item: Pick<WyscoutIndexItem, "ref_key" | "tiempo_mmss" | "periodo_contrastado">,
   overrides: Record<string, MatchPeriod>,
 ): MatchPeriod | null {
   const ov = overrides[item.ref_key];
   if (ov === "1T" || ov === "2T") return ov;
+  const contrasted = getContrastedPeriod(item);
+  if (contrasted) return contrasted;
   return getDefaultPeriod(item.tiempo_mmss);
 }
 
@@ -128,4 +140,19 @@ export function saveSessionSyncState(state: SessionSyncState): void {
   } catch {
     // Ignore quota/privacy mode errors cleanly
   }
+}
+
+/** Etiqueta visible del partido: título oficial verificado si existe; la clave de proveedor no cambia. */
+export function displayMatchLabel(item: Pick<WyscoutIndexItem, "partido_marcador" | "partido_metadata">): string {
+  return item.partido_metadata?.titulo_oficial || item.partido_marcador;
+}
+
+/** Marcador visible: oficial verificado si existe; si no, el del proveedor. */
+export function displayMatchScore(item: Pick<WyscoutIndexItem, "resultado" | "partido_metadata">): string {
+  return item.partido_metadata?.marcador_oficial || item.resultado;
+}
+
+export function hasScoreDiscrepancy(item: Pick<WyscoutIndexItem, "resultado" | "partido_metadata">): boolean {
+  const official = item.partido_metadata?.marcador_oficial;
+  return Boolean(official && official !== item.resultado);
 }

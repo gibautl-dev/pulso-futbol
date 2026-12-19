@@ -3,8 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { WyscoutIndexItem } from "@/lib/pelota-parada/wyscout-index";
 import {
+  displayMatchLabel,
+  displayMatchScore,
   formatSecToMmSs,
   getMatchKey,
+  hasScoreDiscrepancy,
+  getContrastedPeriod,
   isAmbiguous45Plus,
   parseMmSsStrict,
   resolvePeriod,
@@ -92,6 +96,9 @@ export function SpWyscoutLocalViewer({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const ambiguous45 = isAmbiguous45Plus(activeItem.tiempo_mmss);
+  const contrastedPeriod = getContrastedPeriod(activeItem);
+  const localOverride = periodOverrides[activeItem.ref_key];
+  const hasLocalOverride = localOverride === "1T" || localOverride === "2T";
   const resolvedPeriod = resolvePeriod(activeItem, periodOverrides);
   const activeUrl = getActiveUrlForPeriod(links, resolvedPeriod);
   const activeCal = resolvedPeriod ? matchCalibrations[resolvedPeriod] : undefined;
@@ -249,15 +256,22 @@ export function SpWyscoutLocalViewer({
           <div className="text-[12px] text-[#ededf2] flex items-center gap-2 flex-wrap" data-testid="lv-active-ref">
             <span className="font-mono font-bold text-[#c8ff3e]">{activeItem.tiempo_mmss}</span>
             <span>{shownTeam} vs {shownRival}</span>
-            <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#181822] border border-[#2b2b38]">
-              {activeItem.resultado}
+            <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#181822] border border-[#2b2b38]" data-testid="lv-score">
+              {displayMatchScore(activeItem)}
+              {hasScoreDiscrepancy(activeItem) ? " oficial" : ""}
             </span>
+            {hasScoreDiscrepancy(activeItem) && (
+              <span className="text-[10.5px] px-1.5 py-0.5 rounded border border-[#ffc46b55] bg-[#ffc46b12] text-[#ffc46b]" data-testid="lv-score-discrepancy">
+                {activeItem.partido_metadata?.marcador_proveedor ?? activeItem.resultado} en proveedor / Wyscout
+              </span>
+            )}
             <span className="text-[11px] px-1.5 py-0.5 rounded bg-[#7c6bff24] text-[#c9c3ff]">{shownFase}</span>
             <span className="text-[11px] text-[#B8B8C6]">{activeItem.tipo}</span>
             <span className="text-[11px] text-[#8A8A98]">({activeItem.fecha_proveedor})</span>
           </div>
           <p className="text-[11px] text-[#8A8A98]">
-            Partido aislado: <b className="text-[#ededf2]">{activeItem.partido_marcador}</b>. El archivo elegido en tu dispositivo se lee solo con{" "}
+            Partido aislado: <b className="text-[#ededf2]" data-testid="lv-match-label">{displayMatchLabel(activeItem)}</b>
+            {hasScoreDiscrepancy(activeItem) ? ` (registro proveedor: ${activeItem.partido_marcador})` : ""}. El archivo elegido en tu dispositivo se lee solo con{" "}
             <span className="font-mono">URL.createObjectURL</span> en memoria, sin subir ni registrar archivos, nombres ni rutas.
           </p>
         </div>
@@ -296,7 +310,20 @@ export function SpWyscoutLocalViewer({
       >
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-semibold text-[#ededf2]">Período de la jugada ({activeItem.tiempo_mmss}):</span>
-          {ambiguous45 && !resolvedPeriod ? (
+          {contrastedPeriod ? (
+            <span className="flex items-center gap-1.5 flex-wrap" data-testid="lv-contrasted-period">
+              <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded border border-[#c8ff3e66] bg-[#c8ff3e14] text-[#c8ff3e]">
+                {contrastedPeriod} contrastado
+              </span>
+              <span>
+                Período en uso: <b className="text-[#c8ff3e]" data-testid="lv-resolved-period">{resolvedPeriod}</b>
+                {hasLocalOverride && resolvedPeriod !== contrastedPeriod
+                  ? " (corrección local en esta sesión)"
+                  : ""}
+              </span>
+              <span className="text-[#9A9AA8]">· Corregir localmente (1T / 2T), solo en esta sesión:</span>
+            </span>
+          ) : ambiguous45 && !resolvedPeriod ? (
             <span data-testid="lv-45plus-warning">
               45+ (revisar 1T/2T) — No se asume 2T automáticamente; elegí si corresponde a 1T (45+) o 2T.
             </span>
@@ -317,7 +344,7 @@ export function SpWyscoutLocalViewer({
               (resolvedPeriod === "1T" ? " !border-[#c8ff3e] !text-[#c8ff3e] !bg-[#c8ff3e14]" : "")
             }
           >
-            {ambiguous45 ? "1T (45+)" : "1T"}
+            {(ambiguous45 || contrastedPeriod) ? "1T (45+)" : "1T"}
           </button>
           <button
             type="button"
@@ -631,7 +658,7 @@ export function SpWyscoutLocalViewer({
         </div>
       ) : (
         <div className="rounded-lg border border-dashed border-[#2b2b3a] bg-[#0e0e14] p-4 text-[12px] text-[#8A8A98]" data-testid="lv-no-video-msg">
-          Elegí un archivo de video local autorizado de <b className="text-[#ededf2]">{activeItem.partido_marcador}</b>{" "}
+          Elegí un archivo de video local autorizado de <b className="text-[#ededf2]">{displayMatchLabel(activeItem)}</b>{" "}
           {links.mode === "split" && resolvedPeriod ? `para ${resolvedPeriod}` : ""} para calibrar y saltar a las jugadas de este partido. Los saltos permanecen bloqueados hasta vincular y calibrar.
         </div>
       )}

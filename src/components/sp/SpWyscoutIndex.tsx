@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { WyscoutIndexItem } from "@/lib/pelota-parada/wyscout-index";
+import type { WyscoutExternalLink, WyscoutIndexItem, WyscoutMatchResource } from "@/lib/pelota-parada/wyscout-index";
 import {
+  displayMatchLabel,
+  displayMatchScore,
   emptySessionSyncState,
+  getContrastedPeriod,
   getMatchKey,
+  hasScoreDiscrepancy,
   isAmbiguous45Plus,
   loadSessionSyncState,
   resolvePeriod,
@@ -43,8 +47,50 @@ function formatRefText(item: WyscoutIndexItem, perspectiveTeam?: string): string
   const inverted = perspectiveTeam && perspectiveTeam !== item.seleccion_referencia;
   const team = inverted ? perspectiveTeam : item.seleccion_referencia;
   const fase = inverted ? flipPhase(item.fase) : item.fase;
-  const exec = item.ejecutante ? ` · Ejecutante: ${item.ejecutante}` : " · Ejecutante: No consta";
-  return `${team} | ${item.fecha_proveedor} | ${item.partido_marcador} | ${item.tiempo_mmss} (hora de partido) | ${item.tipo} | ${fase}${exec} | Ruta Wyscout: ${CONSULT_PATH}`;
+  let exec = item.ejecutante ? ` · Ejecutante: ${item.ejecutante}` : " · Ejecutante: No consta";
+  if (item.ejecutante_complementario) {
+    exec += ` · Ejecutante complementario: ${item.ejecutante_complementario}${item.ejecutante_complementario_fuente ? ` (fuente complementaria: ${item.ejecutante_complementario_fuente})` : ""}`;
+  }
+  const match = hasScoreDiscrepancy(item)
+    ? `${displayMatchLabel(item)} (marcador oficial) · registro proveedor: ${item.partido_marcador}`
+    : item.partido_marcador;
+  const contrasted = item.periodo_contrastado ? ` · Período contrastado: ${item.periodo_contrastado}` : "";
+  const outcome = item.desenlace_contrastado ? ` · Desenlace contrastado: ${item.desenlace_contrastado}` : "";
+  return `${team} | ${item.fecha_proveedor} | ${match} | ${item.tiempo_mmss} (hora de partido)${contrasted} | ${item.tipo} | ${fase}${exec}${outcome} | Ruta Wyscout: ${CONSULT_PATH}`;
+}
+
+function ExternalLink({ link, testId, tone = "link" }: { link: WyscoutExternalLink; testId: string; tone?: "link" | "source" }) {
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid={testId}
+      className={
+        BTN_CLS +
+        " inline-flex items-center gap-1 !whitespace-normal leading-snug max-w-full " +
+        (tone === "link" ? "!border-[#7c6bff66] !text-[#c9c3ff]" : "!text-[#B8B8C6]")
+      }
+    >
+      {link.label} ↗
+    </a>
+  );
+}
+
+function safeLinks(list: WyscoutExternalLink[] | undefined): WyscoutExternalLink[] {
+  return (list ?? []).filter((l) => l && typeof l.url === "string" && /^https:\/\//i.test(l.url));
+}
+
+function hasVerifiedDetails(item: WyscoutIndexItem): boolean {
+  return Boolean(
+    item.periodo_contrastado ||
+      item.desenlace_contrastado ||
+      item.clave_revision ||
+      item.fecha_local ||
+      item.ejecutante_complementario ||
+      safeLinks(item.enlaces_externos).length > 0 ||
+      safeLinks(item.fuentes_verificacion).length > 0,
+  );
 }
 
 interface CornerPair {
@@ -91,9 +137,11 @@ function detectCloseCornerPairs(items: WyscoutIndexItem[]): CornerPair[] {
 
 export function SpWyscoutIndex({
   items,
+  matchResources = [],
   selectedRivalName,
 }: {
   items: WyscoutIndexItem[];
+  matchResources?: WyscoutMatchResource[];
   selectedRivalName?: string | null;
 }) {
   const selections = useMemo(
@@ -289,7 +337,9 @@ export function SpWyscoutIndex({
 
   const executantOptions = useMemo(() => {
     const base = seleccion ? items.filter((i) => i.seleccion_referencia === seleccion) : items;
-    return Array.from(new Set(base.map((i) => i.ejecutante).filter(Boolean))).sort((a, b) => a.localeCompare(b, "es"));
+    return Array.from(
+      new Set(base.flatMap((i) => [i.ejecutante, i.ejecutante_complementario ?? ""]).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b, "es"));
   }, [items, seleccion]);
 
   const filtered = useMemo(() => {
@@ -306,8 +356,14 @@ export function SpWyscoutIndex({
         if (tipo && i.tipo !== tipo) return false;
         const effectiveFase = dualModeActive && dualPerspective === "Argentina" ? flipPhase(i.fase) : i.fase;
         if (fase && effectiveFase !== fase) return false;
-        if (ejecutante === "__none__" && i.ejecutante !== "") return false;
-        if (ejecutante && executantOptions.includes(ejecutante) && i.ejecutante !== ejecutante) return false;
+        if (ejecutante === "__none__" && (i.ejecutante !== "" || i.ejecutante_complementario)) return false;
+        if (
+          ejecutante &&
+          executantOptions.includes(ejecutante) &&
+          i.ejecutante !== ejecutante &&
+          i.ejecutante_complementario !== ejecutante
+        )
+          return false;
         return true;
       })
       .sort((a, b) => {
@@ -340,6 +396,42 @@ export function SpWyscoutIndex({
     setFocusedRefKeys(null);
     setDualModeActive(false);
   }
+
+  const metadataByPartido = useMemo(() => {
+    const map = new Map<string, NonNullable<WyscoutIndexItem["partido_metadata"]>>();
+    for (const it of items) if (it.partido_metadata) map.set(it.partido_marcador, it.partido_metadata);
+    return map;
+  }, [items]);
+
+  function matchOptionLabel(m: string): string {
+    const meta = metadataByPartido.get(m);
+    if (meta?.titulo_oficial && meta.titulo_oficial !== m) {
+      return `${meta.titulo_oficial} (oficial · proveedor: ${m})`;
+    }
+    return m;
+  }
+
+  // Recursos externos verificados a nivel de partido, filtrados por selección / partido activo.
+  const visibleMatchResources = useMemo(() => {
+    const partidosOfSelection = (sel: string) =>
+      new Set(items.filter((i) => i.seleccion_referencia === sel).map((i) => i.partido_marcador));
+    return matchResources.filter((res) => {
+      if (!res.url || !/^https:\/\//i.test(res.url)) return false;
+      if (partido) return res.partido === partido;
+      if (focusedRefKeys) {
+        const focused = new Set(items.filter((i) => focusedRefKeys.includes(i.ref_key)).map((i) => i.partido_marcador));
+        return focused.has(res.partido);
+      }
+      if (dualModeActive) {
+        return argUruRows.some((r) => r.partido_marcador === res.partido);
+      }
+      if (seleccion) {
+        if (res.seleccion) return res.seleccion === seleccion;
+        return partidosOfSelection(seleccion).has(res.partido);
+      }
+      return true;
+    });
+  }, [matchResources, items, partido, focusedRefKeys, dualModeActive, argUruRows, seleccion]);
 
   const activeViewerItem = useMemo(
     () => (viewerRefKey ? items.find((i) => i.ref_key === viewerRefKey) ?? null : null),
@@ -484,7 +576,7 @@ export function SpWyscoutIndex({
                     }
                   >
                     <div className="text-[11px] text-[#d8d8e4]">
-                      <b className="text-[#c8ff3e]">{pair.seleccion}</b> · {pair.partido} ({pair.fecha}) ·{" "}
+                      <b className="text-[#c8ff3e]">{pair.seleccion}</b> · {matchOptionLabel(pair.partido)} ({pair.fecha}) ·{" "}
                       <span className="font-mono font-bold text-[#ffffff]">{pair.timesLabel}</span> · {pair.ejecutante}
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -579,7 +671,7 @@ export function SpWyscoutIndex({
             <option value="">Todos los partidos</option>
             {matchOptions.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {matchOptionLabel(m)}
               </option>
             ))}
           </select>
@@ -648,6 +740,42 @@ export function SpWyscoutIndex({
         </div>
       </div>
 
+      {/* Recursos externos verificados a nivel de partido (solo enlaces, sin incrustar ni descargar medios) */}
+      {visibleMatchResources.length > 0 && (
+        <div
+          className="rounded-lg border border-[#7c6bff55] bg-[#0e0e12] p-3 flex flex-col gap-2"
+          data-testid="wyscout-match-resources"
+        >
+          <span className="text-[12px] font-bold text-[#ffffff]">
+            Resúmenes de partido verificados ({visibleMatchResources.length})
+          </span>
+          {visibleMatchResources.map((res) => {
+            const meta = metadataByPartido.get(res.partido);
+            const label = meta?.titulo_oficial ?? res.partido;
+            return (
+              <div
+                key={res.id || res.partido + res.url}
+                className="flex items-center gap-2 flex-wrap text-[11.5px] text-[#d8d8e4]"
+                data-testid="wyscout-match-resource"
+                data-partido={res.partido}
+              >
+                <span className="font-semibold text-[#ededf2]">{label}</span>
+                <a
+                  href={res.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="wyscout-match-resource-link"
+                  className={BTN_CLS + " !border-[#7c6bff66] !text-[#c9c3ff] !whitespace-normal leading-snug max-w-full"}
+                >
+                  {res.label} ↗
+                </a>
+                {res.nota && <span className="text-[#9A9AA8]">{res.nota}</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Tabla / tarjetas responsivas */}
       {activeViewerItem && (
         <SpWyscoutLocalViewer
@@ -685,8 +813,11 @@ export function SpWyscoutIndex({
               <article
                 key={item.ref_key}
                 data-testid="wyscout-row"
-                className="rounded-lg border border-[#242432] bg-[#0e0e12] px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap hover:border-[#3e3e52] transition-colors"
+                data-mmss={item.tiempo_mmss}
+                data-partido={item.partido_marcador}
+                className="rounded-lg border border-[#242432] bg-[#0e0e12] px-3 py-2.5 flex flex-col gap-2 hover:border-[#3e3e52] transition-colors"
               >
+              <div className="flex items-center justify-between gap-3 flex-wrap w-full min-w-0">
                 <div className="flex items-center gap-3 flex-wrap min-w-0">
                   <div className="flex flex-col items-center justify-center rounded-md border border-[#c8ff3e44] bg-[#c8ff3e12] px-2.5 py-1 min-w-[66px]">
                     <span className="font-mono text-[13px] font-bold text-[#c8ff3e]" data-testid="wyscout-mmss">
@@ -700,8 +831,12 @@ export function SpWyscoutIndex({
                       <span className="text-[12.5px] font-bold text-[#ffffff]">{shownTeam}</span>
                       <span className="text-[11px] text-[#8A8A98]">vs</span>
                       <span className="text-[12px] font-semibold text-[#d8d8e4]">{shownRival}</span>
-                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#181822] text-[#ededf2] border border-[#2b2b38]">
-                        {item.resultado}
+                      <span
+                        className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#181822] text-[#ededf2] border border-[#2b2b38]"
+                        data-testid="wyscout-row-score"
+                      >
+                        {displayMatchScore(item)}
+                        {hasScoreDiscrepancy(item) ? " oficial" : ""}
                       </span>
                       <span
                         className={
@@ -717,16 +852,56 @@ export function SpWyscoutIndex({
                       <span className="text-[11px] text-[#C4C4CF]">{item.tipo}</span>
                     </div>
                     <div className="text-[11px] text-[#8A8A98] flex items-center gap-2 flex-wrap">
-                      <span>{item.partido_marcador}</span>
+                      <span data-testid="wyscout-row-match">{displayMatchLabel(item)}</span>
+                      {hasScoreDiscrepancy(item) && (
+                        <span
+                          className="text-[10.5px] px-1.5 py-0.5 rounded border border-[#ffc46b55] bg-[#ffc46b12] text-[#ffc46b]"
+                          data-testid="wyscout-score-discrepancy"
+                        >
+                          {item.partido_metadata?.marcador_proveedor ?? item.resultado} en proveedor / Wyscout
+                          {item.partido_metadata?.fuente_url && (
+                            <>
+                              {" · "}
+                              <a
+                                href={item.partido_metadata.fuente_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline"
+                                data-testid="wyscout-score-source"
+                              >
+                                {item.partido_metadata.fuente_label ?? "Fuente oficial"} ↗
+                              </a>
+                            </>
+                          )}
+                        </span>
+                      )}
                       <span>·</span>
                       <span>Fecha proveedor: {item.fecha_proveedor}</span>
+                      {item.fecha_local && (
+                        <>
+                          <span>·</span>
+                          <span data-testid="wyscout-fecha-local">Fecha: {item.fecha_local}</span>
+                        </>
+                      )}
                       <span>·</span>
                       <span>
                         Ejecutante:{" "}
-                        <b className={item.ejecutante ? "text-[#ededf2]" : "text-[#6E6E7C] font-normal"}>
-                          {item.ejecutante || "No consta"}
+                        <b
+                          className={item.ejecutante ? "text-[#ededf2]" : "text-[#6E6E7C] font-normal"}
+                          data-testid="wyscout-row-ejecutante"
+                        >
+                          {item.ejecutante ? `${item.ejecutante} (Wyscout)` : "No consta en Wyscout"}
                         </b>
                       </span>
+                      {item.ejecutante_complementario && (
+                        <span
+                          className="text-[10.5px] px-1.5 py-0.5 rounded border border-[#7c6bff66] bg-[#7c6bff1a] text-[#c9c3ff]"
+                          data-testid="wyscout-ejecutante-complementario"
+                        >
+                          {item.ejecutante_complementario} · fuente complementaria
+                          {item.ejecutante_complementario_fuente ? `: ${item.ejecutante_complementario_fuente}` : ""}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -767,11 +942,94 @@ export function SpWyscoutIndex({
                     {copiedKey === item.ref_key ? "Copiado ✓" : "Copiar referencia"}
                   </button>
                 </div>
+              </div>
+              {hasVerifiedDetails(item) && (
+                <VerifiedDetails
+                  item={item}
+                  periodOverrides={syncState.periodOverrides}
+                  onSetPeriodOverride={handleSetPeriodOverride}
+                />
+              )}
               </article>
             );
           })}
         </div>
       )}
     </section>
+  );
+}
+
+function VerifiedDetails({
+  item,
+  periodOverrides,
+  onSetPeriodOverride,
+}: {
+  item: WyscoutIndexItem;
+  periodOverrides: Record<string, MatchPeriod>;
+  onSetPeriodOverride: (refKey: string, period: MatchPeriod) => void;
+}) {
+  const contrasted = getContrastedPeriod(item);
+  const override = periodOverrides[item.ref_key];
+  const localPeriod: MatchPeriod | null = override === "1T" || override === "2T" ? override : null;
+  const links = safeLinks(item.enlaces_externos);
+  const sources = safeLinks(item.fuentes_verificacion);
+  return (
+    <div
+      className="w-full min-w-0 rounded-md border border-[#2c2c44] bg-[#11111a] px-2.5 py-2 flex flex-col gap-1.5 text-[11.5px]"
+      data-testid="wyscout-verified-details"
+    >
+      {contrasted && (
+        <div className="flex items-center gap-2 flex-wrap" data-testid="wyscout-contrasted-period">
+          <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded border border-[#c8ff3e66] bg-[#c8ff3e14] text-[#c8ff3e]">
+            {contrasted} contrastado
+          </span>
+          {localPeriod && localPeriod !== contrasted && (
+            <span className="text-[#ffc46b]" data-testid="wyscout-local-period-note">
+              Corrección local en esta sesión: {localPeriod === "1T" ? "1T (45+)" : "2T"}
+            </span>
+          )}
+          <span className="text-[#9A9AA8]">Corregir localmente (1T / 2T), solo en esta sesión:</span>
+          <button
+            type="button"
+            data-testid="wyscout-row-period-1T"
+            aria-pressed={localPeriod === "1T"}
+            onClick={() => onSetPeriodOverride(item.ref_key, "1T")}
+            className={BTN_CLS + (localPeriod === "1T" ? " !border-[#c8ff3e] !text-[#c8ff3e]" : "")}
+          >
+            1T (45+)
+          </button>
+          <button
+            type="button"
+            data-testid="wyscout-row-period-2T"
+            aria-pressed={(localPeriod ?? contrasted) === "2T"}
+            onClick={() => onSetPeriodOverride(item.ref_key, "2T")}
+            className={BTN_CLS + ((localPeriod ?? contrasted) === "2T" ? " !border-[#c8ff3e] !text-[#c8ff3e]" : "")}
+          >
+            2T
+          </button>
+        </div>
+      )}
+      {item.desenlace_contrastado && (
+        <div className="text-[#ededf2]" data-testid="wyscout-desenlace">
+          <b className="text-[#c8ff3e]">Desenlace contrastado:</b> {item.desenlace_contrastado}
+        </div>
+      )}
+      {item.clave_revision && (
+        <div className="text-[#ededf2]" data-testid="wyscout-clave-revision">
+          <b className="text-[#c9c3ff]">Clave de revisión sugerida:</b> {item.clave_revision}
+        </div>
+      )}
+      {(links.length > 0 || sources.length > 0) && (
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {links.map((l, i) => (
+            <ExternalLink key={l.url + i} link={l} testId="wyscout-external-link" />
+          ))}
+          {sources.map((l, i) => (
+            <ExternalLink key={l.url + i} link={l} testId="wyscout-source-link" tone="source" />
+          ))}
+        </div>
+      )}
+      <div className="text-[10.5px] text-[#7E7E8C]">Enlaces externos verificados: se abren en otra pestaña; no se descarga ni se incrusta ningún medio.</div>
+    </div>
   );
 }
