@@ -193,7 +193,8 @@ export function SpArsenalCornersBlock({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid={`arsenal-video-${idea.id}`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C8FF3D] text-[#0E150B] font-bold text-[11.5px] hover:opacity-90 transition-opacity"
+                  style={{ color: "#0E150B" }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C8FF3D] !text-[#0E150B] font-bold text-[11.5px] hover:opacity-90 transition-opacity"
                 >
                   Ver video oficial · {idea.videoTimeLabel} ↗
                 </a>

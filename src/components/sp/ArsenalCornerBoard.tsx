@@ -138,8 +138,8 @@ export function ArsenalCornerBoard({ routineId, compact = false }: BoardProps) {
             {/* Vuelo balón Rice -> primer palo */}
             <path d="M 24 30 Q 82 22 138 52" fill="none" stroke="#F5C451" strokeWidth="2.1" strokeDasharray="5 3" markerEnd={`url(#${mBall})`} />
             {/* Pelotón en 2.º palo que arrastra marcas hacia el centro */}
-            <path d="M 232 94 Q 214 78 192 78" fill="none" stroke="#9E8CFF" strokeWidth="1.6" markerEnd={`url(#${mScreen})`} />
-            <path d="M 246 112 Q 222 96 198 94" fill="none" stroke="#9E8CFF" strokeWidth="1.6" markerEnd={`url(#${mScreen})`} />
+            <path d="M 224 86 Q 208 76 190 76" fill="none" stroke="#9E8CFF" strokeWidth="1.6" markerEnd={`url(#${mScreen})`} />
+            <path d="M 244 124 Q 222 108 198 102" fill="none" stroke="#9E8CFF" strokeWidth="1.6" markerEnd={`url(#${mScreen})`} />
             {/* Fijador sobre arquero */}
             <path d="M 164 62 L 172 44" fill="none" stroke="#9E8CFF" strokeWidth="1.5" markerEnd={`url(#${mScreen})`} />
             {/* Carrera principal de Timber en diagonal corta al primer palo */}
@@ -148,8 +148,8 @@ export function ArsenalCornerBoard({ routineId, compact = false }: BoardProps) {
             <PlayerNode x={180} y={36} label="ARQ" tone="keeper" />
             <PlayerNode x={24} y={34} label="RI" sub="Rice" tone="taker" />
             <PlayerNode x={162} y={66} label="FJ" sub="Fijador" tone="screen" />
-            <PlayerNode x={236} y={96} label="A1" sub="Arrastre" tone="screen" />
-            <PlayerNode x={250} y={118} label="A2" sub="Arrastre" tone="screen" />
+            <PlayerNode x={232} y={88} label="A1" sub="Arrastre 1" tone="screen" />
+            <PlayerNode x={254} y={128} label="A2" sub="Arrastre 2" tone="screen" />
             <PlayerNode x={190} y={130} label="TI" sub="Timber" tone="primary" />
           </g>
         )}
