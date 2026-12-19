@@ -1,7 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WyscoutIndexItem } from "@/lib/pelota-parada/wyscout-index";
+import {
+  emptySessionSyncState,
+  getMatchKey,
+  isAmbiguous45Plus,
+  loadSessionSyncState,
+  resolvePeriod,
+  saveSessionSyncState,
+  type MatchPeriod,
+  type PeriodCalibration,
+  type SessionSyncState,
+} from "@/lib/pelota-parada/wyscout-local-sync";
+import {
+  emptyMatchMediaLinks,
+  hasAnyMediaLinked,
+  SpWyscoutLocalViewer,
+  type MatchMediaLinks,
+} from "./SpWyscoutLocalViewer";
 
 const WYSCOUT_URL = "https://wyscout.hudl.com/app/?";
 const CONSULT_PATH =
@@ -96,6 +113,140 @@ export function SpWyscoutIndex({
   const [ejecutante, setEjecutante] = useState<string>("");
   const [focusedRefKeys, setFocusedRefKeys] = useState<string[] | null>(null);
   const [dualPerspective, setDualPerspective] = useState<"Uruguay" | "Argentina">("Uruguay");
+  const [viewerRefKey, setViewerRefKey] = useState<string | null>(null);
+  const [mediaByMatch, setMediaByMatch] = useState<Record<string, MatchMediaLinks>>({});
+  const mediaByMatchRef = useRef<Record<string, MatchMediaLinks>>({});
+  const [syncState, setSyncState] = useState<SessionSyncState>(() => emptySessionSyncState());
+
+  useEffect(() => {
+    setSyncState(loadSessionSyncState());
+  }, []);
+
+  useEffect(() => {
+    mediaByMatchRef.current = mediaByMatch;
+  }, [mediaByMatch]);
+
+  const revokeLinks = useCallback((links?: MatchMediaLinks) => {
+    if (!links) return;
+    if (links.fullUrl) URL.revokeObjectURL(links.fullUrl);
+    if (links.t1Url) URL.revokeObjectURL(links.t1Url);
+    if (links.t2Url) URL.revokeObjectURL(links.t2Url);
+  }, []);
+
+  useEffect(() => {
+    const releaseAll = () => {
+      for (const links of Object.values(mediaByMatchRef.current)) {
+        revokeLinks(links);
+      }
+    };
+    window.addEventListener("beforeunload", releaseAll);
+    return () => {
+      window.removeEventListener("beforeunload", releaseAll);
+      releaseAll();
+    };
+  }, [revokeLinks]);
+
+  const handleSelectFile = useCallback((matchKey: string, slot: "full" | "1T" | "2T", file: File) => {
+    const nextUrl = URL.createObjectURL(file);
+    setMediaByMatch((prev) => {
+      const cur = prev[matchKey] ?? emptyMatchMediaLinks();
+      const updated: MatchMediaLinks = { ...cur };
+      if (slot === "full") {
+        if (cur.fullUrl) URL.revokeObjectURL(cur.fullUrl);
+        updated.fullUrl = nextUrl;
+      } else if (slot === "1T") {
+        if (cur.t1Url) URL.revokeObjectURL(cur.t1Url);
+        updated.t1Url = nextUrl;
+      } else {
+        if (cur.t2Url) URL.revokeObjectURL(cur.t2Url);
+        updated.t2Url = nextUrl;
+      }
+      return { ...prev, [matchKey]: updated };
+    });
+  }, []);
+
+  const handleSwitchMode = useCallback((matchKey: string, mode: "full" | "split") => {
+    setMediaByMatch((prev) => {
+      const cur = prev[matchKey] ?? emptyMatchMediaLinks();
+      return { ...prev, [matchKey]: { ...cur, mode } };
+    });
+  }, []);
+
+  const handleUnlinkSlot = useCallback(
+    (matchKey: string, slot: "full" | "1T" | "2T" | "all") => {
+      setMediaByMatch((prev) => {
+        const cur = prev[matchKey];
+        if (!cur) return prev;
+        if (slot === "all") {
+          revokeLinks(cur);
+          const next = { ...prev };
+          delete next[matchKey];
+          return next;
+        }
+        const updated: MatchMediaLinks = { ...cur };
+        if (slot === "full" && cur.fullUrl) {
+          URL.revokeObjectURL(cur.fullUrl);
+          updated.fullUrl = null;
+        }
+        if (slot === "1T" && cur.t1Url) {
+          URL.revokeObjectURL(cur.t1Url);
+          updated.t1Url = null;
+        }
+        if (slot === "2T" && cur.t2Url) {
+          URL.revokeObjectURL(cur.t2Url);
+          updated.t2Url = null;
+        }
+        return { ...prev, [matchKey]: updated };
+      });
+    },
+    [revokeLinks],
+  );
+
+  const handleCloseAndRelease = useCallback(
+    (matchKey: string) => {
+      handleUnlinkSlot(matchKey, "all");
+      setViewerRefKey(null);
+    },
+    [handleUnlinkSlot],
+  );
+
+  const handleSaveCalibration = useCallback((matchKey: string, period: MatchPeriod, cal: PeriodCalibration) => {
+    setSyncState((prev) => {
+      const next: SessionSyncState = {
+        ...prev,
+        calibrations: {
+          ...prev.calibrations,
+          [matchKey]: { ...(prev.calibrations[matchKey] ?? {}), [period]: cal },
+        },
+      };
+      saveSessionSyncState(next);
+      return next;
+    });
+  }, []);
+
+  const handleClearCalibration = useCallback((matchKey: string, period: MatchPeriod) => {
+    setSyncState((prev) => {
+      const curMatch = { ...(prev.calibrations[matchKey] ?? {}) };
+      delete curMatch[period];
+      const next: SessionSyncState = {
+        ...prev,
+        calibrations: { ...prev.calibrations, [matchKey]: curMatch },
+      };
+      saveSessionSyncState(next);
+      return next;
+    });
+  }, []);
+
+  const handleSetPeriodOverride = useCallback((refKey: string, period: MatchPeriod) => {
+    setSyncState((prev) => {
+      const next: SessionSyncState = {
+        ...prev,
+        periodOverrides: { ...prev.periodOverrides, [refKey]: period },
+      };
+      saveSessionSyncState(next);
+      return next;
+    });
+  }, []);
   const [dualModeActive, setDualModeActive] = useState<boolean>(false);
   const [copiedKey, setCopiedKey] = useState<string>("");
 
@@ -189,6 +340,21 @@ export function SpWyscoutIndex({
     setFocusedRefKeys(null);
     setDualModeActive(false);
   }
+
+  const activeViewerItem = useMemo(
+    () => (viewerRefKey ? items.find((i) => i.ref_key === viewerRefKey) ?? null : null),
+    [viewerRefKey, items],
+  );
+
+  const activeViewerSameMatch = useMemo(() => {
+    if (!activeViewerItem) return [];
+    const mk = getMatchKey(activeViewerItem);
+    const inFiltered = filtered.filter((i) => getMatchKey(i) === mk);
+    if (inFiltered.some((i) => i.ref_key === activeViewerItem.ref_key)) return inFiltered;
+    return items
+      .filter((i) => getMatchKey(i) === mk)
+      .sort((a, b) => mmssToSec(a.tiempo_mmss) - mmssToSec(b.tiempo_mmss));
+  }, [activeViewerItem, filtered, items]);
 
   return (
     <section id="indice-wyscout" className="card p-4 flex flex-col gap-3.5 scroll-mt-6" data-testid="sp-wyscout-index">
@@ -546,14 +712,37 @@ export function SpWyscoutIndex({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  data-testid="wyscout-copy-btn"
-                  onClick={() => copyText(item.ref_key, refText)}
-                  className={BTN_CLS + " shrink-0"}
-                >
-                  {copiedKey === item.ref_key ? "Copiado ✓" : "Copiar referencia"}
-                </button>
+                <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                  {isAmbiguous45Plus(item.tiempo_mmss) && !resolvePeriod(item, syncState.periodOverrides) && (
+                    <span
+                      className="text-[10.5px] font-medium px-1.5 py-0.5 rounded border border-[#ffc46b55] bg-[#ffc46b12] text-[#ffc46b]"
+                      data-testid="wyscout-45plus-badge"
+                    >
+                      45+ (revisar 1T/2T)
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="wyscout-local-video-btn"
+                    onClick={() => setViewerRefKey(item.ref_key)}
+                    className={
+                      BTN_CLS +
+                      (hasAnyMediaLinked(mediaByMatch[getMatchKey(item)])
+                        ? " !border-[#c8ff3e66] !text-[#c8ff3e]"
+                        : "")
+                    }
+                  >
+                    {hasAnyMediaLinked(mediaByMatch[getMatchKey(item)]) ? "Ver jugada" : "Vincular video"}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="wyscout-copy-btn"
+                    onClick={() => copyText(item.ref_key, refText)}
+                    className={BTN_CLS}
+                  >
+                    {copiedKey === item.ref_key ? "Copiado ✓" : "Copiar referencia"}
+                  </button>
+                </div>
               </article>
             );
           })}
