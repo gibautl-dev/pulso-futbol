@@ -1,15 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { RIVALS, SAMPLE_LABEL, rivalFromQuery } from "@/data/sample-extra";
 import { ACTION_SHORT } from "@/lib/catalog";
 import { matchById, playerById } from "@/lib/fixture";
 import { buildPrematchReport, isPrematchQuery, type PrematchReport } from "@/lib/prematch";
 import type { AskResult } from "@/lib/types";
+
 import { PitchThumb } from "./PitchThumb";
 import { matchAccent } from "@/lib/matchAccent";
+import { DEMO_GUIDE_QUESTIONS, type DemoGuide } from "@/lib/demo-guide";
+
+type AskWithGuide = AskResult & { guide?: DemoGuide };
+const GUIDE_GROUPS = ["Arqueros", "Pelota parada", "Ideas · Arsenal", "Sesión de campo"] as const;
 
 const REAL_SUGGESTIONS = [
   "Remates y duelos de Dibu contra Brentford",
@@ -36,21 +41,26 @@ export function IaBoard() {
   const initialQ = params.get("q") ?? DEFAULT_Q;
   const [query, setQuery] = useState(initialQ);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<AskResult | null>(null);
+  const [result, setResult] = useState<AskWithGuide | null>(null);
   const [report, setReport] = useState<PrematchReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Evita que una respuesta lenta anterior (p. ej. la carga inicial) pise a la última consulta elegida.
+  const askSeq = useRef(0);
 
   async function ask(q = query) {
+    const seq = ++askSeq.current;
     setLoading(true);
     setError(null);
     setCopied(false);
     try {
       if (isPrematchQuery(q) || (rivalFromQuery(q) && /informe/i.test(q))) {
         const rival = rivalFromQuery(q);
+        if (seq !== askSeq.current) return;
         setReport(buildPrematchReport(rival?.id));
         setResult(null);
         setQuery(q);
+        setLoading(false);
         return;
       }
       setReport(null);
@@ -60,13 +70,14 @@ export function IaBoard() {
         body: JSON.stringify({ query: q }),
       });
       if (!res.ok) throw new Error("No se pudo consultar el asistente.");
-      const data = (await res.json()) as AskResult;
+      const data = (await res.json()) as AskWithGuide;
+      if (seq !== askSeq.current) return;
       setResult(data);
       setQuery(q);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error inesperado");
+      if (seq === askSeq.current) setError(err instanceof Error ? err.message : "Error inesperado");
     } finally {
-      setLoading(false);
+      if (seq === askSeq.current) setLoading(false);
     }
   }
 
@@ -125,6 +136,36 @@ export function IaBoard() {
         </div>
       </form>
 
+      <section
+        data-testid="demo-guide-questions"
+        className="card p-3.5 flex flex-col gap-2.5 border-[rgba(200,255,62,.28)]"
+      >
+        <div className="flex items-center gap-2 flex-wrap">
+          <b className="text-[12.5px]">Preguntas rápidas para la demo</b>
+          <span className="st lav text-[9.5px] py-[3px] px-2">Arqueros · Pelota parada · Ideas</span>
+        </div>
+        <p className="text-[10.5px] text-[#8A8A98] leading-snug">
+          Un clic y la respuesta sale al instante, con enlaces a cada sección. Son guías fijas sobre el contenido público de la demo:
+          aclaran qué es muestra, qué es referencia oficial y qué es hipótesis sujeta a criterio del CT.
+        </p>
+        {GUIDE_GROUPS.map((g) => (
+          <div key={g} className="flex flex-wrap gap-1.5 items-center">
+            <span className="text-[9.5px] tracking-[1.1px] text-[#C8FF3E] font-bold uppercase sm:min-w-[112px]">{g}</span>
+            {DEMO_GUIDE_QUESTIONS.filter((d) => d.group === g).map((d) => (
+              <button
+                key={d.question}
+                type="button"
+                data-testid="demo-guide-chip"
+                className="chip text-left whitespace-normal"
+                onClick={() => void ask(d.question)}
+              >
+                {d.question}
+              </button>
+            ))}
+          </div>
+        ))}
+      </section>
+
       <div className="flex flex-wrap gap-1.5 items-center">
         <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase">Partidos reales</span>
         {REAL_SUGGESTIONS.map((s) => (
@@ -155,7 +196,9 @@ export function IaBoard() {
 
       {report ? <PrematchView report={report} copied={copied} onCopy={() => void copyReport()} /> : null}
 
-      {result ? (
+      {result?.guide && !loading ? <GuideView query={result.query} guide={result.guide} notice={result.notice} /> : null}
+
+      {result && !result.guide ? (
         <>
           <div className="flex justify-between items-center flex-wrap gap-2">
             <b className="text-[13px]">{result.clips.length} clips etiquetados encontrados</b>
@@ -338,6 +381,53 @@ function PrematchView({ report, copied, onCopy }: { report: PrematchReport; copi
         Leyenda de control humano: este informe es un borrador armado con eventos ya etiquetados y datos de muestra del rival.
         No reemplaza la lectura del cuerpo técnico ni mezcla cifras de los partidos reales con la muestra.
       </p>
+    </div>
+  );
+}
+
+function GuideView({ query, guide, notice }: { query: string; guide: DemoGuide; notice: string }) {
+  return (
+    <div className="card p-4 border-l-[3px] border-l-[#C8FF3E] flex flex-col gap-3" data-testid="demo-guide-answer">
+      <div className="flex items-center gap-2 flex-wrap text-[12px] font-bold">
+        <span className="text-[#C8FF3E]">✦</span>
+        <span data-testid="demo-guide-title">{guide.title}</span>
+        <span className="st lime ml-auto text-[9.5px] py-[3px] px-2">Guía de la demo · respuesta fija</span>
+      </div>
+      <p className="text-[11px] text-[#8A8A98]">Consulta: {query}</p>
+      {guide.sections.map((sec) => (
+        <div key={sec.heading} className="flex flex-col gap-1">
+          <b className="text-[12.5px] text-[#C9C3FF]">{sec.heading}</b>
+          <ul className="flex flex-col gap-1">
+            {sec.lines.map((line) => (
+              <li key={line} className="text-[12.5px] leading-relaxed text-[#DADAE3] flex gap-2">
+                <span className="text-[#9E8CFF]">●</span>
+                <span>{line}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-1.5" data-testid="demo-guide-links">
+        {guide.links.map((l) =>
+          l.external ? (
+            <a key={l.href + l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="st" style={{ border: "1px solid #2E2E3A", color: "#C9C3FF" }}>
+              {l.label} ↗
+            </a>
+          ) : (
+            <Link key={l.href + l.label} href={l.href} className="st lime">
+              {l.label} →
+            </Link>
+          ),
+        )}
+      </div>
+      <div className="rounded-[9px] border border-[#3A3320] bg-[#1A1710] px-3 py-2 flex flex-col gap-1" data-testid="demo-guide-rigor">
+        {guide.rigor.map((r) => (
+          <p key={r} className="text-[11px] leading-snug text-[#FFD79A]">
+            {r}
+          </p>
+        ))}
+      </div>
+      <p className="text-[10.5px] text-[#8A8A98]">{notice}</p>
     </div>
   );
 }

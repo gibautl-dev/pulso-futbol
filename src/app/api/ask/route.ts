@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { actionLabelFor } from "@/lib/catalog";
 import { matchById, playerById } from "@/lib/fixture";
 import { askDeterministic, buildDraft, searchEvents } from "@/lib/query";
+import { guideToText, matchDemoGuide } from "@/lib/demo-guide";
 
 export const runtime = "nodejs";
 
@@ -12,6 +13,20 @@ export async function POST(req: Request) {
   const query = (body.query ?? "").trim();
   if (!query) {
     return NextResponse.json({ error: "Falta la consulta." }, { status: 400 });
+  }
+
+  // Guías de demo: siempre determinísticas, sin pasar por el modelo (rigor fijo aunque haya o no clave).
+  const guide = matchDemoGuide(query);
+  if (guide) {
+    return NextResponse.json({
+      query,
+      clips: [],
+      draft: guideToText(guide),
+      highlights: [],
+      source: "deterministic",
+      notice: "Guía de la demo · respuesta fija sobre contenido público de Pulso Fútbol · el criterio final es del cuerpo técnico.",
+      guide,
+    });
   }
 
   const base = askDeterministic(query);
