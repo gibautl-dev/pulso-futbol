@@ -20,6 +20,8 @@ import {
 // Nunca accede a Wyscout, nunca descarga ni incrusta medios y no contiene datos del índice en código.
 
 const FETCH_TIMEOUT_MS = 4500;
+const YOUTUBE_API_TIMEOUT_MS = 9000;
+const WEB_PUBLIC_TIMEOUT_MS = 8000;
 const USER_AGENT =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
@@ -249,9 +251,13 @@ export interface DiscoveredMedia {
   is_known_match_summary?: boolean;
 }
 
-async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = FETCH_TIMEOUT_MS,
+): Promise<Response> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     return await fetch(url, {
       ...init,
@@ -338,8 +344,9 @@ async function searchYouTubeApi(
   if (!apiKey) return [];
   const foundIds = new Set<string>();
   const out: DiscoveredMedia[] = [];
+  let apiFailed = false;
 
-  for (const q of queries.slice(0, 2)) {
+  for (const q of queries.slice(0, 3)) {
     try {
       const p = new URLSearchParams({
         part: "snippet",
@@ -352,6 +359,7 @@ async function searchYouTubeApi(
       });
       const res = await fetchWithTimeout("https://www.googleapis.com/youtube/v3/search?" + p.toString());
       if (!res.ok) {
+        apiFailed = true;
         errors.push({
           source: "youtube_api",
           code: "http_" + res.status,
@@ -364,13 +372,49 @@ async function searchYouTubeApi(
       for (const it of data.items ?? []) {
         if (it.id?.videoId) foundIds.add(it.id.videoId);
       }
-    } catch (e) {
-      errors.push({
-        source: "youtube_api",
-        code: "network_error",
-        message: e instanceof Error ? e.message : "Error de red consultando YouTube Data API.",
-        match: matchLabel,
-      });
+    } catch {
+      // Reintento único con timeout más amplio ante cortes o abortos transitorios.
+      try {
+        const p = new URLSearchParams({
+          part: "snippet",
+          type: "video",
+          maxResults: "8",
+          regionCode: "AR",
+          relevanceLanguage: "es",
+          q,
+          key: apiKey,
+        });
+        const res = await fetchWithTimeout(
+          "https://www.googleapis.com/youtube/v3/search?" + p.toString(),
+          {},
+          YOUTUBE_API_TIMEOUT_MS,
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { items?: Array<{ id?: { videoId?: string } }> };
+          for (const it of data.items ?? []) {
+            if (it.id?.videoId) foundIds.add(it.id.videoId);
+          }
+        } else {
+          apiFailed = true;
+          errors.push({
+            source: "youtube_api",
+            code: "http_" + res.status,
+            message: "YouTube Data API search devolvió HTTP " + res.status + ".",
+            match: matchLabel,
+          });
+        }
+      } catch (e2) {
+        apiFailed = true;
+        errors.push({
+          source: "youtube_api",
+          code: "network_error",
+          message:
+            "YouTube Data API no respondió (" +
+            (e2 instanceof Error ? e2.message : "error de red") +
+            "); se usó la búsqueda pública de YouTube como respaldo.",
+          match: matchLabel,
+        });
+      }
     }
   }
 
@@ -423,6 +467,7 @@ async function searchYouTubeApi(
       match: matchLabel,
     });
   }
+  (out as DiscoveredMedia[] & { apiFailed?: boolean }).apiFailed = apiFailed;
   return out;
 }
 
@@ -554,24 +599,39 @@ async function searchYouTubePublicHtml(
   return out;
 }
 
+// Búsqueda web complementaria (DuckDuckGo HTML). Es una fuente OPCIONAL: desde servidores en la nube
+// DuckDuckGo suele responder con un desafío anti-bot (HTTP 202) o retener la conexión hasta que vence el
+// timeout ("This operation was aborted"). Esos casos no son fallas de la corrida: no se cargan como error
+// y la cobertura la cubren la API de YouTube (si hay key), la búsqueda pública de YouTube y los recursos
+// verificados del partido. Tras el primer bloqueo/timeout se desactiva para el resto de la corrida.
+interface WebPublicState {
+  unavailable: boolean;
+  reason: string | null;
+}
+
 async function searchDuckDuckGoPublic(
   query: string,
-  errors: WyscoutDiscoveryError[],
-  matchLabel: string,
+  state: WebPublicState,
 ): Promise<DiscoveredMedia[]> {
   const out: DiscoveredMedia[] = [];
+  if (state.unavailable) return out;
   try {
-    const res = await fetchWithTimeout("https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query));
-    if (!res.ok) {
-      errors.push({
-        source: "web_public",
-        code: "ddg_http_" + res.status,
-        message: "Búsqueda web pública respondió HTTP " + res.status + ".",
-        match: matchLabel,
-      });
+    const res = await fetchWithTimeout(
+      "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query),
+      {},
+      WEB_PUBLIC_TIMEOUT_MS,
+    );
+    const html = await res.text();
+    const challenged =
+      res.status === 202 ||
+      (!html.includes("result__a") && /anomaly|challenge|bots use DuckDuckGo/i.test(html));
+    if (!res.ok || challenged) {
+      state.unavailable = true;
+      state.reason = challenged
+        ? "desafío anti-bot (HTTP " + res.status + ")"
+        : "HTTP " + res.status;
       return out;
     }
-    const html = await res.text();
     const linkRe = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
     let m: RegExpExecArray | null;
     const seen = new Set<string>();
@@ -621,12 +681,10 @@ async function searchDuckDuckGoPublic(
       }
     }
   } catch (e) {
-    errors.push({
-      source: "web_public",
-      code: "ddg_network_error",
-      message: e instanceof Error ? e.message : "Error de red en búsqueda web pública.",
-      match: matchLabel,
-    });
+    // Timeout/aborto o error de red: se desactiva para el resto de la corrida (evita esperar en cada partido).
+    state.unavailable = true;
+    const msg = e instanceof Error ? e.message : "error de red";
+    state.reason = /abort/i.test(msg) ? "timeout de " + WEB_PUBLIC_TIMEOUT_MS / 1000 + " s" : msg;
   }
   return out;
 }
@@ -742,7 +800,10 @@ export function evaluateMediaForEvent(
   const minInt = eventMinuteInt(item.tiempo_mmss);
   const trusted = TRUSTED_CHANNEL_OR_DOMAIN_RE.test((media.source_channel ?? "") + " " + media.url);
 
-  // 1) Verificado automático: SOLO con evidencia inequívoca de la acción exacta Y su tiempo en el video.
+  // 1) Coincidencia puntual: capítulo explícito con la acción exacta Y su tiempo en el video.
+  //    Solo un recurso oficial del partido (match_resource) puede quedar "verificado" automáticamente;
+  //    cualquier otro video entra como "candidato" con el segundo propuesto, para revisión del cuerpo técnico.
+  const officialResource = media.source === "match_resource";
   if (media.chapters.length > 0) {
     for (const ch of media.chapters) {
       const chFold = normalizeFold(ch.label);
@@ -751,7 +812,7 @@ export function evaluateMediaForEvent(
       const hasMin = minInt !== null && new RegExp("\\b(" + minInt + "|" + (minInt + 1) + ")['’\\s]*(min|st|nd|')?\\b").test(chFold);
       if (hasType && (hasExec || hasMin)) {
         return {
-          classification: "verificado",
+          classification: officialResource ? "verificado" : "candidato",
           timestamp_seconds: ch.seconds,
           confidence: "high",
           evidence:
@@ -761,7 +822,8 @@ export function evaluateMediaForEvent(
             ch.label +
             "») coincidente con " +
             item.tipo +
-            (hasExec ? " y ejecutante." : " y minuto."),
+            (hasExec ? " y ejecutante." : " y minuto.") +
+            (officialResource ? "" : " Pendiente de revisión del cuerpo técnico."),
         };
       }
     }
@@ -780,7 +842,7 @@ export function evaluateMediaForEvent(
     const hasMin = minInt !== null && new RegExp("\\b(" + minInt + "|" + (minInt + 1) + ")['’]?\\b").test(titleFold);
     if (hasType && hasExec && (hasMin || trusted)) {
       return {
-        classification: "verificado",
+        classification: officialResource ? "verificado" : "candidato",
         timestamp_seconds: 0,
         confidence: "high",
         evidence:
@@ -858,7 +920,13 @@ async function sbRest(path: string, init: RequestInit = {}): Promise<Response> {
 function buildMatchQueries(
   partidoMarcador: string,
   itemsInMatch: WyscoutIndexItem[],
-): { homeAliases: string[]; awayAliases: string[]; ytQueries: string[]; webQuery: string } {
+): {
+  homeAliases: string[];
+  awayAliases: string[];
+  ytQueries: string[];
+  webQuery: string;
+  fullMatchQueries: string[];
+} {
   const { home, away } = parseMatchTeams(partidoMarcador);
   const homeAliases = teamAliasesFor(home);
   const awayAliases = teamAliasesFor(away);
@@ -873,7 +941,9 @@ function buildMatchQueries(
   const ytQueries = [
     (homeEs + " vs " + awayEs + " " + year + " resumen goles").trim(),
     (home + " vs " + away + " " + year + " highlights").trim(),
+    (homeEs + " " + awayEs + " " + year + " partido completo").trim(),
   ];
+  const fullMatchQueries = [(home + " vs " + away + " full match " + year).trim()];
   const webQuery =
     '"' +
     homeEs +
@@ -883,7 +953,7 @@ function buildMatchQueries(
     year +
     " resumen OR highlights site:youtube.com OR site:tycsports.com OR site:auf.org.uy OR site:cbf.com.br";
 
-  return { homeAliases, awayAliases, ytQueries, webQuery };
+  return { homeAliases, awayAliases, ytQueries, webQuery, fullMatchQueries };
 }
 
 export async function runWyscoutVideoDiscovery(
@@ -997,10 +1067,15 @@ export async function runWyscoutVideoDiscovery(
   }
 
   const mediaByMatch = new Map<string, { homeAliases: string[]; awayAliases: string[]; mediaList: DiscoveredMedia[] }>();
+  const webPublicState: WebPublicState = { unavailable: false, reason: null };
+  // Sondeo único previo: si la búsqueda web complementaria está bloqueada o no responde, no se repite por partido.
+  if (itemsByMatch.size > 0) {
+    await searchDuckDuckGoPublic("football highlights", webPublicState);
+  }
 
   await Promise.all(
     Array.from(itemsByMatch.entries()).map(async ([partido, matchItems]) => {
-      const { homeAliases, awayAliases, ytQueries, webQuery } = buildMatchQueries(partido, matchItems);
+      const { homeAliases, awayAliases, ytQueries, webQuery, fullMatchQueries } = buildMatchQueries(partido, matchItems);
       const mediaByCanonical = new Map<string, DiscoveredMedia>();
 
       await Promise.all(
@@ -1070,13 +1145,24 @@ export async function runWyscoutVideoDiscovery(
         }),
       );
 
-      const [ytApiMedia, ytPublicMedia, webMedia] = await Promise.all([
-        youtubeLive() ? searchYouTubeApi(ytQueries, errors, partido) : Promise.resolve([]),
-        !youtubeLive() ? searchYouTubePublicHtml(ytQueries, errors, partido) : Promise.resolve([]),
-        searchDuckDuckGoPublic(webQuery, errors, partido),
+      const [ytApiMedia, webMedia] = await Promise.all([
+        youtubeLive()
+          ? searchYouTubeApi(ytQueries, errors, partido)
+          : Promise.resolve([] as DiscoveredMedia[]),
+        searchDuckDuckGoPublic(webQuery, webPublicState),
       ]);
+      const apiFailed =
+        youtubeLive() && Boolean((ytApiMedia as DiscoveredMedia[] & { apiFailed?: boolean }).apiFailed);
+      // La búsqueda pública de YouTube (HTML) se usa sin API key, o como respaldo si la API falló.
+      const needYtPublic = !youtubeLive() || apiFailed;
+      const ytPublicMedia = needYtPublic ? await searchYouTubePublicHtml(ytQueries, errors, partido) : [];
+      // Respaldo adicional: consultas de partido completo, solo si YouTube público no devolvió nada útil.
+      let ytFullMedia: DiscoveredMedia[] = [];
+      if (needYtPublic && ytPublicMedia.length === 0 && fullMatchQueries.length > 0) {
+        ytFullMedia = await searchYouTubePublicHtml(fullMatchQueries, errors, partido);
+      }
 
-      for (const m of [...ytApiMedia, ...ytPublicMedia, ...webMedia]) {
+      for (const m of [...ytApiMedia, ...ytPublicMedia, ...ytFullMedia, ...webMedia]) {
         if (!mediaByCanonical.has(m.canonical_url)) mediaByCanonical.set(m.canonical_url, m);
       }
 
