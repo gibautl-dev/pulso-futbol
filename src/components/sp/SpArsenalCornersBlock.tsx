@@ -10,6 +10,7 @@ import {
   type ArsenalCornerId,
 } from "@/lib/pelota-parada/arsenal-ideas";
 import { ArsenalCornerBoard } from "./ArsenalCornerBoard";
+import { SpTrainingSessionBuilder } from "./SpTrainingSessionBuilder";
 
 export function SpArsenalCornersBlock({
   initialSavedKeys = [],
@@ -97,6 +98,7 @@ export function SpArsenalCornersBlock({
   const rightIdea = ARSENAL_IDEA_BY_ID[compareRight];
 
   return (
+    <>
     <section
       id="arsenal"
       data-testid="sp-arsenal-block"
@@ -496,5 +498,9 @@ export function SpArsenalCornersBlock({
         </div>
       </div>
     </section>
+
+      {/* Armador de sesión de entrenamiento (borrador local, solo lectura de guardadas) */}
+      <SpTrainingSessionBuilder savedKeys={savedKeys} />
+    </>
   );
 }
