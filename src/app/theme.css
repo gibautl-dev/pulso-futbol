@@ -165,3 +165,34 @@
   html[data-theme="light"] svg [fill="#2E3A2E"] { fill: #64748b; }
   /* texto oscuro dentro de SVG sobre celdas claras del mapa: se mantiene */
 }
+
+/* ===== Modo claro: ajustes finos (clases !important e inline styles con hex) ===== */
+@media screen {
+  html[data-theme="light"] .\!text-\[\#B8B8C6\] { color: #334155 !important; }
+  html[data-theme="light"] .\!text-\[\#c8ff3e\] { color: #3f6212 !important; }
+  html[data-theme="light"] .\!text-\[\#c9c3ff\] { color: #5b21b6 !important; }
+  html[data-theme="light"] .\!border-\[\#c8ff3e\],
+  html[data-theme="light"] .\!border-\[\#c8ff3e66\] { border-color: #4d7c0f !important; }
+  html[data-theme="light"] .\!border-\[\#7c6bff66\] { border-color: #6d28d9 !important; }
+  html[data-theme="light"] .\!bg-\[\#c8ff3e14\] { background-color: #ecfccb !important; }
+
+  html[data-theme="light"] [style*="color:#C8FF3E" i],
+  html[data-theme="light"] [style*="color: #C8FF3E" i],
+  html[data-theme="light"] [style*="color:#C8FF3D" i] { color: #3f6212 !important; }
+  html[data-theme="light"] [style*="color:#C9C3FF" i],
+  html[data-theme="light"] [style*="color: #C9C3FF" i],
+  html[data-theme="light"] [style*="color:#9E8CFF" i],
+  html[data-theme="light"] [style*="color: #9E8CFF" i] { color: #5b21b6 !important; }
+  html[data-theme="light"] [style*="color:#FFC46B" i],
+  html[data-theme="light"] [style*="color: #FFC46B" i],
+  html[data-theme="light"] [style*="color:#F5C451" i] { color: #92400e !important; }
+  html[data-theme="light"] [style*="color:#FF7A7A" i],
+  html[data-theme="light"] [style*="color: #FF7A7A" i] { color: #b91c1c !important; }
+  html[data-theme="light"] [style*="color:#A9A9B6" i] { color: #334155 !important; }
+  html[data-theme="light"] [style*="#2A2440" i] { background: linear-gradient(135deg, #ede9fe, #f8fafc) !important; border-color: #c4b5fd !important; }
+
+  /* acentos por partido: tonos más oscuros para leerse sobre blanco */
+  html[data-theme="light"] [data-match="arg"] { --ma: #1d5f9e; --ma-2: #0f766e; --ma-soft: rgba(29,95,158,.08); --ma-line: rgba(29,95,158,.45); }
+  html[data-theme="light"] [data-match="che"] { --ma: #1d4ed8; --ma-2: #4338ca; --ma-soft: rgba(29,78,216,.08); --ma-line: rgba(29,78,216,.45); }
+  html[data-theme="light"] [data-match]:not([data-match="arg"]):not([data-match="che"]) { --ma: #475569; --ma-2: #475569; }
+}
