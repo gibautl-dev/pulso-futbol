@@ -23,7 +23,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es" className={`${inter.variable} ${dm.variable}`}>
+    <html lang="es" data-theme="dark" suppressHydrationWarning className={`${inter.variable} ${dm.variable}`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var t=localStorage.getItem('pf-theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark');}catch(e){}})();",
+          }}
+        />
+      </head>
       <body className="antialiased">{children}</body>
     </html>
   );

@@ -288,3 +288,7 @@ button.cta { border: 0; cursor: pointer; }
   font-size: 12px;
   width: 100%;
 }
+
+/* ===== Tema: overrides al final para ganar en cascada ===== */
+@import "./theme.generated.css";
+@import "./theme.css";

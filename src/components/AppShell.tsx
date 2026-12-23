@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ActiveMark } from "./ActiveMark";
+import { ThemeToggle } from "./ThemeToggle";
 import {
   IconComparador,
   IconDatos,
@@ -67,6 +68,7 @@ export function AppShell({
           / {crumb} / <b>{crumbCurrent}</b>
         </div>
         <div className="pill-proto">{pill}</div>
+        <ThemeToggle />
         <div className="av" title="Cuerpo técnico">
           CT
         </div>
