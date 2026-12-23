@@ -7,8 +7,8 @@ const KEY = "pf-theme";
 const EVENT = "pf-theme-change";
 
 function read(): Theme {
-  if (typeof document === "undefined") return "dark";
-  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  if (typeof document === "undefined") return "light";
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 }
 function subscribe(cb: () => void) {
   window.addEventListener(EVENT, cb);
@@ -27,7 +27,7 @@ function apply(t: Theme) {
 }
 
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, read, () => "dark" as Theme);
+  const theme = useSyncExternalStore(subscribe, read, () => "light" as Theme);
   return (
     <div className="theme-toggle" role="group" aria-label="Tema de la interfaz" data-testid="theme-toggle">
       <button type="button" aria-pressed={theme === "dark"} onClick={() => apply("dark")} title="Modo oscuro" data-testid="theme-dark">
