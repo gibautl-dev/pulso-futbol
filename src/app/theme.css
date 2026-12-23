@@ -196,3 +196,18 @@
   html[data-theme="light"] [data-match="che"] { --ma: #1d4ed8; --ma-2: #4338ca; --ma-soft: rgba(29,78,216,.08); --ma-line: rgba(29,78,216,.45); }
   html[data-theme="light"] [data-match]:not([data-match="arg"]):not([data-match="che"]) { --ma: #475569; --ma-2: #475569; }
 }
+
+/* Las utilidades !important de Tailwind viven en @layer utilities: para pisarlas el override
+   también tiene que estar en esa capa (un !important sin capa pierde contra uno en capa). */
+@layer utilities {
+  @media screen {
+    html[data-theme="light"] .\!text-\[\#B8B8C6\] { color: #334155 !important; }
+    html[data-theme="light"] .\!text-\[\#c8ff3e\] { color: #3f6212 !important; }
+    html[data-theme="light"] .\!text-\[\#c9c3ff\] { color: #5b21b6 !important; }
+    html[data-theme="light"] .\!border-\[\#c8ff3e\],
+    html[data-theme="light"] .\!border-\[\#c8ff3e66\] { border-color: #4d7c0f !important; }
+    html[data-theme="light"] .\!border-\[\#7c6bff66\] { border-color: #6d28d9 !important; }
+    html[data-theme="light"] .\!bg-\[\#c8ff3e14\] { background-color: #ecfccb !important; }
+    .\!text-\[\#B8B8C6\] { color: #dcdce5 !important; }
+  }
+}
