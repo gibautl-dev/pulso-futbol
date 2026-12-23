@@ -33,6 +33,36 @@ function asList(value: string | null): string[] {
   return value ? value.split(",").filter(Boolean) : [];
 }
 
+/* Atajos de un clic por flujo del entrenador de arqueros. Solo agrupan clips existentes
+   usando los mismos parámetros de la URL que los filtros de la biblioteca. */
+type ShortcutId = "todos" | "reales" | "atajadas" | "abp_def" | "penales_tl" | "salidas_pies";
+const SHORTCUTS: { id: ShortcutId; label: string; actions: ActionKey[] }[] = [
+  { id: "todos", label: "Todos", actions: [] },
+  { id: "reales", label: "Solo partidos reales", actions: [] },
+  {
+    id: "atajadas",
+    label: "Atajadas y duelos",
+    actions: ["atajada_primer_palo", "atajada_mano_cambiada", "atajada_mano_a_mano", "gol_recibido"],
+  },
+  {
+    id: "abp_def",
+    label: "ABP defensivo",
+    actions: [
+      "corner_contra_cerrado",
+      "corner_contra_abierto",
+      "corner_contra_corto",
+      "corner_contra_primer_palo",
+      "corner_contra_segundo_palo",
+      "marca_zona",
+    ],
+  },
+  { id: "penales_tl", label: "Penales y tiros libres", actions: ["penal", "tiro_libre_frontal", "tiro_libre_lateral"] },
+  { id: "salidas_pies", label: "Salidas y juego con los pies", actions: ["salida_aerea", "salida_pies", "distribucion_presion"] },
+];
+function sameSet(a: string[], b: string[]) {
+  return a.length === b.length && a.every((x) => b.includes(x));
+}
+
 const DROP_ZONE_LABEL: Record<DropZone, string> = {
   primer_palo: "Zona · primer palo",
   area_chica: "Zona · área chica",
@@ -55,6 +85,7 @@ export function ClipsBoard() {
   const players = asList(params.get("players"));
   const matchFilter = params.get("match");
   const q = params.get("q") ?? "";
+  const sourceReal = params.get("fuente") === "real";
 
   function setParams(next: Record<string, string | null>) {
     const sp = new URLSearchParams(params.toString());
@@ -84,6 +115,7 @@ export function ClipsBoard() {
       if (selected.length && !selected.includes(e.action)) return false;
       if (players.length && !players.includes(e.playerId)) return false;
       if (matchFilter && e.matchId !== matchFilter) return false;
+      if (sourceReal && !isRealEvent(e)) return false;
       if (query) {
         const player = playerById(e.playerId);
         const match = matchById(e.matchId);
@@ -102,7 +134,7 @@ export function ClipsBoard() {
       }
       return true;
     });
-  }, [category, selected, players, q, matchFilter]);
+  }, [category, selected, players, q, matchFilter, sourceReal]);
 
   const sampleEvents = events.filter((e) => !isRealEvent(e));
   const zoneCounts = dropZoneCounts(sampleEvents);
@@ -143,6 +175,74 @@ export function ClipsBoard() {
     setGoalCell(null);
     setParams({ category: "pelota_parada", actions: next ? "tiro_libre_frontal" : null, players: null });
   }
+
+  // Base de conteo de los atajos: respeta jugador, partido y búsqueda activos.
+  const shortcutBase = events.filter((e) => {
+    if (players.length && !players.includes(e.playerId)) return false;
+    if (matchFilter && e.matchId !== matchFilter) return false;
+    const query = q.trim().toLowerCase();
+    if (query) {
+      const player = playerById(e.playerId);
+      const match = matchById(e.matchId);
+      const hay = [e.title, e.detail, e.tags.join(" "), ACTION_LABEL[e.action], ACTION_SHORT[e.action], player?.displayName, match?.label]
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    return true;
+  });
+  function shortcutCount(sc: (typeof SHORTCUTS)[number]) {
+    if (sc.id === "todos") return shortcutBase.length;
+    if (sc.id === "reales") return shortcutBase.filter(isRealEvent).length;
+    return shortcutBase.filter((e) => sc.actions.includes(e.action)).length;
+  }
+  function shortcutActive(id: ShortcutId) {
+    if (goalCell || fkCell) return false;
+    const sc = SHORTCUTS.find((x) => x.id === id)!;
+    if (id === "todos") return category === "all" && !selected.length && !sourceReal;
+    if (id === "reales") return sourceReal && category === "all" && !selected.length;
+    return !sourceReal && sameSet(selected, sc.actions);
+  }
+  function applyShortcut(id: ShortcutId) {
+    setGoalCell(null);
+    setFkCell(null);
+    const sc = SHORTCUTS.find((x) => x.id === id)!;
+    if (id === "todos") {
+      setParams({ category: null, actions: null, fuente: null });
+      return;
+    }
+    if (id === "reales") {
+      setParams({ category: null, actions: null, fuente: sourceReal && shortcutActive("reales") ? null : "real" });
+      return;
+    }
+    setParams({ category: null, actions: shortcutActive(id) ? null : sc.actions.join(","), fuente: null });
+  }
+
+  const shortcuts = (
+    <div className="card p-3 flex flex-col gap-2" data-testid="clips-shortcuts">
+      <div className="flex items-center gap-2 flex-wrap">
+        <b className="text-[12.5px]">Atajos del entrenador de arqueros</b>
+        <span className="text-[10.5px] text-[#8A8A98]">Un clic para saltar a cada flujo · usa los mismos filtros de la biblioteca</span>
+      </div>
+      <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Atajos por flujo">
+        {SHORTCUTS.map((sc) => {
+          const on = shortcutActive(sc.id);
+          return (
+            <button
+              key={sc.id}
+              type="button"
+              className={"chip" + (on ? " on" : "")}
+              aria-pressed={on}
+              data-shortcut={sc.id}
+              onClick={() => applyShortcut(sc.id)}
+            >
+              {sc.label} · {shortcutCount(sc)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const maps = (
       <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
@@ -224,9 +324,11 @@ export function ClipsBoard() {
         </form>
       </div>
 
+      {shortcuts}
+
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-[7px]">
-          <button className={`chip${category === "all" && !players.length ? " on" : ""}`} onClick={() => { setCategory("all"); setParams({ players: null, match: null }); }}>
+          <button className={`chip${category === "all" && !players.length && !sourceReal ? " on" : ""}`} onClick={() => { setCategory("all"); setParams({ players: null, match: null, fuente: null }); }}>
             Todos
           </button>
           <button className={`chip${category === "arqueros" ? " on" : ""}`} onClick={() => setCategory("arqueros")}>
@@ -240,7 +342,7 @@ export function ClipsBoard() {
               key={b.match.id}
               className={`chip tag match-chip${matchFilter === b.match.id ? " on" : ""}`}
               data-match={matchAccent(b.match.id)}
-              onClick={() => setParams({ match: matchFilter === b.match.id ? null : b.match.id, category: null, actions: null })}
+              onClick={() => setParams({ match: matchFilter === b.match.id ? null : b.match.id, category: null, actions: null, fuente: null })}
             >
               <span className="match-dot" />
               Partido real · {b.short}
@@ -248,7 +350,7 @@ export function ClipsBoard() {
           ))}
           <button
             className={`chip tag${players.includes(DIBU_ID) ? " on" : ""}`}
-            onClick={() => setParams({ players: players.includes(DIBU_ID) ? null : DIBU_ID, category: null, actions: null })}
+            onClick={() => setParams({ players: players.includes(DIBU_ID) ? null : DIBU_ID, category: null, actions: null, fuente: null })}
           >
             Dibu Martínez · real
           </button>
