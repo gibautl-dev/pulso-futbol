@@ -5,6 +5,7 @@ import { useState } from "react";
 import { RIVALS, SAMPLE_LABEL, type GoalCell } from "@/data/sample-extra";
 import { events } from "@/lib/fixture";
 import { GoalMap } from "./SetPieceViz";
+import { RivalBriefing } from "./RivalBriefing";
 
 const CORNER_ROWS = [
   { key: "cerrado", label: "Cerrados" },
@@ -96,6 +97,8 @@ export function RivalesBoard() {
           <p className="text-[10px] text-[#6E6E7C]">Últimos 6 partidos ilustrativos del rival.</p>
         </div>
       </div>
+
+      <RivalBriefing rival={rival} />
 
       <div className="card p-4 border-l-[3px] border-l-[#FFC46B]">
         <div className="flex items-center justify-between gap-2 flex-wrap">
