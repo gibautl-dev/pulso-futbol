@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { DIBU_ID } from "@/data/real-brentford-chelsea";
 import { REAL_PROFILES, realBlockForMatch } from "@/data/real-matches";
 import { ARG_SET_PIECE_ID } from "@/data/real-arg-benin";
@@ -10,6 +11,65 @@ import { ACTION_SHORT } from "@/lib/catalog";
 import { environment, eventById, events, isRealPlayer, originalTimecode, playerById, players, workload } from "@/lib/fixture";
 import { matchAccent } from "@/lib/matchAccent";
 import { PilaresPerfil } from "./PilaresPerfil";
+import { FamiliaFilter, FichaExportBar, SampleClipList, clipsHref, playerClips, type FamiliaSel } from "./FichaArqueroTools";
+import { FAMILIAS, familiaDe } from "@/lib/familias";
+import { matchById, metrics } from "@/lib/fixture";
+import type { EventClip, Player } from "@/lib/types";
+
+function clipLine(ev: EventClip, withMatch: boolean) {
+  const rep = ev.tags.includes("repeticion") ? " · repetición" : "";
+  const m = withMatch ? (matchById(ev.matchId)?.label ?? ev.matchId) + " · " : "";
+  return "· " + m + ev.matchClock + " · " + ev.title + " · " + ACTION_SHORT[ev.action] + rep + " · /player?id=" + ev.id;
+}
+
+function familiaLines(clips: EventClip[]) {
+  return FAMILIAS.map((f) => f.label + ": " + clips.filter((c) => familiaDe(c) === f.id).length).filter((l) => !l.endsWith(": 0"));
+}
+
+/** Texto plano de la ficha. Real: solo partidos y clips reales verificados, sin métricas. Muestra: métricas ilustrativas. */
+function buildFichaText(player: Player, notes: string): string {
+  const clips = playerClips(player.id);
+  const obs = ["", "Observaciones del entrenador de arqueros", notes.trim() ? notes.trim() : "(sin observaciones)"];
+  if (isRealPlayer(player)) {
+    const profile = REAL_PROFILES[player.id];
+    const lines = [
+      "Ficha · " + (profile?.headline ?? player.displayName),
+      profile?.sub ?? "",
+      "Partidos reales analizados · clips reales verificados. Sin métricas, puntajes, carga ni promedios: cada partido se cuenta por separado.",
+    ];
+    for (const block of profile?.blocks ?? []) {
+      const me = clips.filter((c) => c.matchId === block.matchId);
+      lines.push("", block.title, block.notice);
+      for (const row of block.counts) lines.push("· " + row.label + ": " + row.eventIds.length + " (" + row.hint + ")");
+      lines.push("Clips etiquetados (" + me.length + "):", ...me.map((ev) => clipLine(ev, false)));
+    }
+    lines.push("", "Clips por familia de acción (" + clips.length + " en total)", ...familiaLines(clips).map((l) => "· " + l));
+    lines.push(...obs, "", "El criterio final es del cuerpo técnico.");
+    return lines.join("\n");
+  }
+  const lines = [
+    "Ficha · " + player.displayName + " · " + player.squad,
+    SAMPLE_LABEL,
+    "Jugador genérico de muestra · " + player.sampleClub + " · " + player.positionLabel,
+  ];
+  if (player.role === "arquero") {
+    lines.push(
+      "Disponibilidad (muestra): " + (player.availability === "disponible" ? "Disponible" : "A evaluar"),
+      "Minutos últimos 6 partidos (muestra): " + player.minutesLast6 + "' · Carga: " + player.loadLabel + " (índice " + player.loadIndex.toString().replace(".", ",") + ")",
+      "Distancia media (muestra): " + (player.distanceKm ? player.distanceKm + " km" : "—") + " · Sprints por partido (muestra): " + (player.sprintsPerMatch ?? "—"),
+      "",
+      "Métricas de muestra",
+    );
+    for (const m of metrics) {
+      const v = m.values[player.id];
+      if (v) lines.push("· " + m.label + " (" + m.window + "): " + v.label);
+    }
+  }
+  lines.push("", "Clips de muestra (" + clips.length + ") por familia de acción", ...familiaLines(clips).map((l) => "· " + l));
+  lines.push("", "Listado de clips de muestra", ...clips.map((ev) => clipLine(ev, true)));
+  lines.push(...obs, "", "Datos de muestra ilustrativos; no describen a ningún jugador real. El criterio final es del cuerpo técnico.");
+  return lines.join("\n");
+}
 
 function SourceSwitch({ currentId, isReal }: { currentId: string; isReal: boolean }) {
   const samplePlayers = players.filter((p) => p.source !== "real");
@@ -47,6 +107,8 @@ export function PerfilBoard() {
   const points = workload.filter((w) => w.playerId === player.id);
   const signals = environment.filter((s) => s.playerId === player.id);
   const clipCount = events.filter((e) => e.playerId === player.id).length;
+  const [familiaState, setFamilia] = useState<{ id: string; f: FamiliaSel }>({ id, f: "todas" });
+  const familia: FamiliaSel = familiaState.id === player.id ? familiaState.f : "todas";
   const maxMin = 120;
   const loadMax = 1.3;
   const status = SQUAD_STATUS.find((s) => s.playerId === player.id);
@@ -68,11 +130,19 @@ export function PerfilBoard() {
         </div>
         <p className="text-[10.5px] text-[#8A8A98]">Sin carga, agenda ni zonas reales en Fase 1 · esos bloques viven en las fichas de muestra. Cada partido se cuenta por separado.</p>
         {player.role !== "equipo" ? <PilaresPerfil playerId={player.id} nombre={profile?.headline ?? player.displayName} /> : null}
+        <FamiliaFilter
+          playerId={player.id}
+          value={familia}
+          onChange={(f) => setFamilia({ id: player.id, f })}
+          sourceLabel="Clips reales verificados"
+          sourceClass="lime"
+        />
 
         {(profile?.blocks ?? []).map((block) => {
-          const matchEvents = events
+          const allMatchEvents = events
             .filter((e) => e.matchId === block.matchId && e.playerId === player.id)
             .sort((x, y) => x.matchClockSeconds - y.matchClockSeconds);
+          const matchEvents = familia === "todas" ? allMatchEvents : allMatchEvents.filter((e) => familiaDe(e) === familia);
           const meta = realBlockForMatch(block.matchId);
           return (
             <div key={block.matchId} data-match={matchAccent(block.matchId)} className="card match-card overflow-hidden p-4 flex flex-col gap-2.5">
@@ -107,15 +177,24 @@ export function PerfilBoard() {
               <div className="card overflow-hidden">
                 <div className="px-3.5 py-2.5 border-b border-[#24242E] flex items-center justify-between">
                   <h4 className="text-[13px] font-bold">
-                    {matchEvents.length} clip{matchEvents.length === 1 ? "" : "s"} · {meta?.short ?? block.matchId}
+                    {matchEvents.length} clip{matchEvents.length === 1 ? "" : "s"}
+                    {familia !== "todas" ? ` de ${allMatchEvents.length} · ${FAMILIAS.find((f) => f.id === familia)?.label}` : ""} · {meta?.short ?? block.matchId}
                   </h4>
-                  <Link href={`/clips?players=${player.id}&match=${block.matchId}`} className="text-[#C8FF3E] text-[11px] font-semibold">
+                  <Link
+                    href={clipsHref(player.id, familia === "todas" ? [] : matchEvents.length ? matchEvents : allMatchEvents) + `&match=${block.matchId}`}
+                    className="text-[#C8FF3E] text-[11px] font-semibold"
+                  >
                     Ver en la biblioteca →
                   </Link>
                 </div>
+                {matchEvents.length === 0 ? (
+                  <p className="px-3.5 py-3 text-[11.5px] text-[#6E6E7C]">No hay clips de esta familia en este partido.</p>
+                ) : null}
                 {matchEvents.map((ev) => (
                   <Link
                     key={ev.id}
+                    data-clip={ev.id}
+                    data-familia={familiaDe(ev)}
                     href={`/player?id=${ev.id}`}
                     className="flex items-center gap-3 px-3.5 py-2.5 border-b border-[#20202A] last:border-0 hover:bg-white/2"
                   >
@@ -136,6 +215,12 @@ export function PerfilBoard() {
             </div>
           );
         })}
+        <FichaExportBar
+          playerId={player.id}
+          buildText={(notes) => buildFichaText(player, notes)}
+          sourceLabel="Partidos reales analizados · sin métricas"
+          sourceClass="lime"
+        />
       </>
     );
   }
@@ -169,6 +254,8 @@ export function PerfilBoard() {
       </div>
 
       {player.role === "arquero" ? <PilaresPerfil playerId={player.id} nombre={player.displayName} /> : null}
+      <FamiliaFilter playerId={player.id} value={familia} onChange={(f) => setFamilia({ id: player.id, f })} sourceLabel={SAMPLE_LABEL} sourceClass="lav" />
+      <SampleClipList playerId={player.id} familia={familia} />
 
       <div className="grid gap-3.5 lg:grid-cols-[1.45fr_1fr] flex-1 min-h-0">
         <div className="card p-4 flex flex-col min-h-0">
@@ -299,6 +386,7 @@ export function PerfilBoard() {
           </Link>
         </div>
       </div>
+      <FichaExportBar playerId={player.id} buildText={(notes) => buildFichaText(player, notes)} sourceLabel={SAMPLE_LABEL} sourceClass="lav" />
     </>
   );
 }

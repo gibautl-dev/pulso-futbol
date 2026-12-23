@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AppShell } from "@/components/AppShell";
+import { InformeTecnicoBoard } from "@/components/InformeTecnicoBoard";
 import { SAMPLE_LABEL } from "@/data/sample-extra";
-import { actionLabelFor } from "@/lib/catalog";
 import { matchById, playerById, events } from "@/lib/fixture";
 import { COMPETENCIA_KEEPERS, EFICIENCIA, NO_HUBO, informeCompetencia } from "@/lib/metodologia/competencia";
 
@@ -59,60 +59,22 @@ export default async function InformePage({ searchParams }: { searchParams: Prom
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="informe-grid">
-        {filas.map((f) => {
-          const n = f.acciones.length;
-          return (
-            <div key={f.id} className="card p-3.5 flex flex-col gap-2 min-w-0 overflow-hidden">
-              <div className="flex items-baseline justify-between gap-2">
-                <b className="text-[13.5px] leading-tight">{f.label}</b>
-                <span className="text-[11px] text-[#8A8A98] tabular-nums">Acciones / {n}</span>
-              </div>
-              {n === 0 ? (
-                <div className="text-[11.5px] text-[#6E6E7C] flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-[#3a3a46] inline-block" /> {NO_HUBO}
-                </div>
-              ) : (
-                <>
-                  <div className="flex h-[10px] rounded-full overflow-hidden bg-[#1c1c26]">
-                    {EFICIENCIA.map((e) =>
-                      f.conteo[e.id] ? <div key={e.id} style={{ width: (f.conteo[e.id] / n) * 100 + "%", background: e.color }} title={e.label} /> : null,
-                    )}
-                  </div>
-                  <div className="flex gap-3 text-[11px] tabular-nums flex-wrap">
-                    {EFICIENCIA.map((e) => (
-                      <span key={e.id} style={{ color: e.color }}>
-                        {e.label} {Math.round((f.conteo[e.id] / n) * 100)}%
-                      </span>
-                    ))}
-                  </div>
-                  <ul className="grid gap-1 min-w-0">
-                    {f.acciones.map(({ ev, ef }) => {
-                      const e = EFICIENCIA.find((x) => x.id === ef)!;
-                      return (
-                        <li key={ev.id} className="min-w-0">
-                          <Link href={"/player?id=" + ev.id} className="flex items-center gap-2 text-[11.5px] rounded-md px-2 py-1 bg-[#121218] border border-[#24242E] hover:border-[#C8FF3E]">
-                            <span className="w-2 h-2 rounded-full flex-none" style={{ background: e.color }} />
-                            <span className="truncate flex-1 min-w-0">
-                              {ev.title} · <span className="text-[#8A8A98]">{actionLabelFor(ev)}</span>
-                            </span>
-                            <span className="text-[10.5px] text-[#8A8A98] tabular-nums flex-none">
-                              {matchById(ev.matchId)?.label?.split(" · ")[0]} · {ev.matchClock}
-                            </span>
-                            <span className="text-[10.5px] font-semibold flex-none" style={{ color: e.color }}>
-                              {e.label}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </>
-              )}
-            </div>
-          );
+      <InformeTecnicoBoard
+        key={id + (partido ?? "")}
+        playerId={id}
+        playerName={player.displayName}
+        partidoLabel={partido ? (matchById(partido)?.label ?? partido) : "todos los partidos de la muestra"}
+        bloques={filas.map((f) => {
+          const acts = [...new Set(f.acciones.map((a) => a.ev.action))];
+          const q = new URLSearchParams({ players: id });
+          if (acts.length) q.set("actions", acts.join(","));
+          if (partido) q.set("match", partido);
+          return { ...f, clipsHref: "/clips?" + q.toString() };
         })}
-      </div>
+        eficiencia={EFICIENCIA}
+        noHubo={NO_HUBO}
+        matchLabels={Object.fromEntries([...new Set(events.map((e) => e.matchId))].map((m) => [m, matchById(m)?.label ?? m]))}
+      />
 
       <div className="card p-4 text-[11.5px] leading-relaxed text-[#a9a9b6] grid gap-1.5">
         <b className="text-[12.5px] text-[#ededf2]">Escala</b>
