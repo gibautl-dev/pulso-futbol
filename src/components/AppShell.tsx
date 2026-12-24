@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ActiveMark } from "./ActiveMark";
 import { ThemeToggle } from "./ThemeToggle";
+import { SideActiveScroll } from "./SideActiveScroll";
 import {
   IconComparador,
   IconDatos,
@@ -193,6 +194,7 @@ export function AppShell({
             </div>
           </section>
 
+          <SideActiveScroll path={path} />
           <div className="side-brand">
             <ActiveMark height={22} />
             <span>ACTIVE MARKETING</span>
