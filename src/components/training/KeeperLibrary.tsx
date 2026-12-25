@@ -7,6 +7,7 @@ import { A_CONFIRMAR, currentAnnotations, metodologiaDe, tecnicaLabel, type Meto
 import type { FinalKeeper, Keeper, KeeperLetter, ObservationWithUrls, TrainingState, Validation } from "@/lib/training/types";
 import { MetodologiaPanel } from "./MetodologiaPanel";
 import { ShareDialog } from "./ShareDialog";
+import { CompiladoDiario } from "./CompiladoDiario";
 
 type KeeperFilter = "todos" | KeeperLetter;
 type View = "validadas" | "descartadas";
@@ -237,6 +238,8 @@ export function KeeperLibrary({ initialKeeper = "todos", initialClip = null }: {
           );
         })}
       </div>
+      <CompiladoDiario initialKeeper={keeper} />
+
       <p className="text-[10.5px] text-[#6e6e7c] -mt-1">
         Conteos de acciones validadas, sin depurar duplicados entre cámaras. {pendientes} observaciones sin decisión del cuerpo técnico no aparecen acá.
         {data.tareaDatos?.length ? " " + data.tareaDatos.length + " servicios quedan fuera: son dato de la tarea, no acción técnica del arquero." : ""}

@@ -76,18 +76,19 @@ export default async function EntrenamientoPage() {
 
       <div className="grid gap-3 lg:grid-cols-2">
         {cams.map((c) => (
-          <div key={c} className="card p-4">
+          <div key={c} className="card p-3 sm:p-4 min-w-0">
             <div className="flex items-center gap-2 mb-2">
               <span className="tg">{cameraLabel(c)}</span>
               <span className="text-[11px] text-[#8A8A98]">archivo camara_{c}.mp4</span>
             </div>
-            <table className="w-full text-[12px]">
-              <thead className="text-[#8A8A98] text-left text-[10.5px]">
+            <div className="overflow-x-auto max-w-full">
+            <table className="w-full text-[11px] sm:text-[12px]">
+              <thead className="text-[#8A8A98] text-left text-[10px] sm:text-[10.5px]">
                 <tr>
-                  <th className="py-1 pr-2">Tarea (sugerida)</th>
-                  <th className="pr-2">Bloque · restricciones</th>
-                  <th className="pr-2">Tramo</th>
-                  <th className="pr-2 text-right">Acciones</th>
+                  <th className="py-1 pr-1.5 sm:pr-2">Tarea (sugerida)</th>
+                  <th className="pr-1.5 sm:pr-2">Bloque · restricciones</th>
+                  <th className="pr-1.5 sm:pr-2">Tramo</th>
+                  <th className="pr-1.5 sm:pr-2 text-right">Acciones</th>
                   <th className="text-right">Revisadas</th>
                 </tr>
               </thead>
@@ -97,20 +98,20 @@ export default async function EntrenamientoPage() {
                   .sort((a, b) => a.inicio_s - b.inicio_s)
                   .map((d) => (
                     <tr key={d.tipo_tarea + d.inicio_s} className="border-t border-[#24242e]">
-                      <td className="py-1.5 pr-2">
+                      <td className="py-1.5 pr-1.5 sm:pr-2">
                         {d.tipo_tarea}
                         {d.simultaneas ? <span className="tg amb ml-1.5">parejas</span> : null}
                       </td>
-                      <td className="pr-2 text-[11px] text-[#a9a9b6]">
+                      <td className="pr-1.5 sm:pr-2 text-[11px] text-[#a9a9b6]">
                         {(() => {
                           const sg = sugerir({ accion: null, tipo_tarea: d.tipo_tarea, is_simultaneous: false, side: null });
                           return bloqueLabel(sg.bloque) + (sg.restricciones.length ? " · " + sg.restricciones.join(", ") : "");
                         })()}
                       </td>
-                      <td className="pr-2 tabular-nums text-[#a9a9b6]">
+                      <td className="pr-1.5 sm:pr-2 tabular-nums text-[#a9a9b6]">
                         {fmtTime(d.inicio_s)}–{fmtTime(Math.round(d.fin_s))}
                       </td>
-                      <td className="pr-2 text-right tabular-nums">{d.total}</td>
+                      <td className="pr-1.5 sm:pr-2 text-right tabular-nums">{d.total}</td>
                       <td className="text-right tabular-nums">
                         {d.decididas}/{d.total}
                       </td>
@@ -118,6 +119,7 @@ export default async function EntrenamientoPage() {
                   ))}
               </tbody>
             </table>
+            </div>
           </div>
         ))}
       </div>
@@ -142,10 +144,10 @@ export default async function EntrenamientoPage() {
       </div>
 
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <div className="card p-4">
+        <div className="card p-4 min-w-0">
           <div className="text-[13px] font-semibold">Acciones validadas por arquero</div>
           <div className="text-[10.5px] text-[#ffc46b] mt-0.5">Sin depurar duplicados entre cámaras · solo decisiones del cuerpo técnico, sin descartadas</div>
-          <div className="grid grid-cols-4 gap-2 mt-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
             {KEEPER_ORDER.map((L) => {
               const k = state!.keepers.find((x) => x.letter === L);
               return (
