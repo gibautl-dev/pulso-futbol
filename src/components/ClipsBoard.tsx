@@ -3,40 +3,31 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ACTION_LABEL, ACTION_SHORT, displaySetPieceText } from "@/lib/catalog";
-import { DIBU_ID } from "@/data/real-brentford-chelsea";
+import { ACTION_LABEL, ACTION_SHORT } from "@/lib/catalog";
+import { DIBU_ID, REAL_MATCH_ID } from "@/data/real-brentford-chelsea";
+import { ARG_BENIN_MATCH_ID } from "@/data/real-arg-benin";
 import { REAL_BLOCKS } from "@/data/real-matches";
 import { matchAccent, splitMatchLabel } from "@/lib/matchAccent";
 import {
   GOAL_CELLS,
   SAMPLE_LABEL,
-  actionsForDropZone,
-  dropZoneCounts,
-  dropZoneForAction,
-  FK_CELLS,
-  fkCellForSampleEvent,
   goalCellForSampleEvent,
-  realPenaltyCounts,
-  sampleFreeKickCounts,
   samplePenaltyCounts,
-  type FkCell,
-  type DropZone,
   type GoalCell,
 } from "@/data/sample-extra";
 import { events, isRealEvent, matchById, originalTimecode, playerById } from "@/lib/fixture";
-import type { ActionKey, Category, EventClip } from "@/lib/types";
+import type { ActionKey, EventClip } from "@/lib/types";
 import { IconPlay, IconSearch } from "./Icons";
 import { PitchThumb } from "./PitchThumb";
-import { DropZoneMap, FreeKickMap, GoalMap } from "./SetPieceViz";
+import { GoalMap } from "./SetPieceViz";
 
 function asList(value: string | null): string[] {
   return value ? value.split(",").filter(Boolean) : [];
 }
 
-/* Filtros compactos de la biblioteca (módulo Arqueros).
-   Pelota parada queda accesible pero sus subfiltros solo se despliegan al elegir ese ámbito
-   o al abrir "Más filtros". Rótulos según la metodología del E.A.: Córner, Tiro libre, Penal;
-   "ABP" no se usa como nombre paraguas de la pelota parada. Las claves internas no cambian. */
+/* Biblioteca del módulo Arqueros: muestra únicamente clips de arqueros.
+   La pelota parada vive en su propio módulo (/pelota-parada); los enlaces viejos con
+   category=pelota_parada o con jugadas de pelota parada se redirigen allí desde la página. */
 const ARQUERO_ACTIONS: ActionKey[] = [
   "atajada_primer_palo",
   "atajada_mano_cambiada",
@@ -47,58 +38,15 @@ const ARQUERO_ACTIONS: ActionKey[] = [
   "penal",
   "gol_recibido",
 ];
+const ARQUERO_ACTION_SET = new Set<ActionKey>(ARQUERO_ACTIONS);
 
-const PP_GROUPS: { id: string; label: string; items: { action: ActionKey; label: string }[] }[] = [
-  {
-    id: "ofensivo",
-    label: "Ofensivo",
-    items: [
-      { action: "corner_favor_cerrado", label: "Córner cerrado" },
-      { action: "corner_favor_abierto", label: "Córner abierto" },
-      { action: "corner_favor_corto", label: "Córner corto" },
-      { action: "corner_favor_primer_palo", label: "Córner primer palo" },
-      { action: "corner_favor_segundo_palo", label: "Córner segundo palo" },
-      { action: "corner_favor_centro", label: "Córner centro al área" },
-    ],
-  },
-  {
-    id: "defensivo",
-    label: "Defensivo",
-    items: [
-      { action: "corner_contra_cerrado", label: "Córner cerrado" },
-      { action: "corner_contra_abierto", label: "Córner abierto" },
-      { action: "corner_contra_corto", label: "Córner corto" },
-      { action: "corner_contra_primer_palo", label: "Córner primer palo" },
-      { action: "corner_contra_segundo_palo", label: "Córner segundo palo" },
-    ],
-  },
-  {
-    id: "otros",
-    label: "Tiros libres y otros",
-    items: [
-      { action: "tiro_libre_lateral", label: "Tiro libre lateral" },
-      { action: "tiro_libre_frontal", label: "Tiro libre frontal" },
-      { action: "penal", label: "Penal" },
-      { action: "marca_zona", label: "Defensa del espacio / marca" },
-    ],
-  },
-];
-const PP_ONLY_ACTIONS = new Set<ActionKey>(PP_GROUPS.flatMap((g) => g.items.map((i) => i.action)).filter((a) => a !== "penal"));
+/** Solo clips de arqueros: base de toda la biblioteca. */
+const keeperEvents = events.filter((e) => e.category === "arqueros");
 
-type Scope = Category | "all";
-const SCOPES: { id: Scope; label: string }[] = [
-  { id: "all", label: "Todos" },
-  { id: "arqueros", label: "Arqueros" },
-  { id: "pelota_parada", label: "Pelota parada" },
-];
-
-const DROP_ZONE_LABEL: Record<DropZone, string> = {
-  primer_palo: "Zona · primer palo",
-  area_chica: "Zona · área chica",
-  punto_penal: "Zona · punto penal",
-  segundo_palo: "Zona · segundo palo",
-  borde_area: "Zona · borde del área",
-  corto: "Zona · jugada corta",
+/* Subtítulos por partido en esta biblioteca: solo lo relativo a arqueros (sin pelota parada ni sus conteos). */
+const KEEPER_SUBHEADING: Record<string, string> = {
+  [ARG_BENIN_MATCH_ID]: "Amistoso internacional · Dibu Martínez (#23) · clips de arqueros verificados en imagen",
+  [REAL_MATCH_ID]: "Premier League Fecha 5 · Dibu Martínez en Chelsea · clips de arqueros verificados en imagen",
 };
 
 export function ClipsBoard() {
@@ -107,21 +55,14 @@ export function ClipsBoard() {
   const pathname = usePathname();
   const [qDraft, setQDraft] = useState(params.get("q") ?? "");
   const [goalCell, setGoalCell] = useState<GoalCell | null>(null);
-  const [fkCell, setFkCell] = useState<FkCell | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
 
-  const category = (params.get("category") as Category | "all" | null) ?? "all";
-  const selected = asList(params.get("actions")) as ActionKey[];
+  // Solo acciones de arquero: una acción de pelota parada en la URL no filtra nada acá.
+  const selected = (asList(params.get("actions")) as ActionKey[]).filter((x) => ARQUERO_ACTION_SET.has(x));
   const players = asList(params.get("players"));
   const matchFilter = params.get("match");
   const q = params.get("q") ?? "";
   const sourceReal = params.get("fuente") === "real";
-
-  // Subfiltros de pelota parada: visibles al elegir ese ámbito, al abrir "Más filtros"
-  // o si ya hay una jugada de pelota parada seleccionada (p. ej. desde un enlace o un mapa).
-  const ppSelectedCount = selected.filter((a) => PP_ONLY_ACTIONS.has(a)).length;
-  const ppFilterActive = ppSelectedCount > 0 || Boolean(fkCell);
-  const showPpFilters = category === "pelota_parada" || moreOpen || ppFilterActive;
+  const noFilters = !selected.length && !players.length && !matchFilter && !sourceReal && !q.trim() && !goalCell;
 
   function setParams(next: Record<string, string | null>) {
     const sp = new URLSearchParams(params.toString());
@@ -140,14 +81,9 @@ export function ClipsBoard() {
     setParams({ actions: [...set].join(",") || null });
   }
 
-  function setCategory(next: Category | "all") {
-    setParams({ category: next === "all" ? null : next, actions: null });
-  }
-
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
-    return events.filter((e) => {
-      if (category !== "all" && e.category !== category) return false;
+    return keeperEvents.filter((e) => {
       if (selected.length && !selected.includes(e.action)) return false;
       if (players.length && !players.includes(e.playerId)) return false;
       if (matchFilter && e.matchId !== matchFilter) return false;
@@ -170,99 +106,30 @@ export function ClipsBoard() {
       }
       return true;
     });
-  }, [category, selected, players, q, matchFilter, sourceReal]);
+  }, [selected, players, q, matchFilter, sourceReal]);
 
-  const sampleEvents = events.filter((e) => !isRealEvent(e));
-  const zoneCounts = dropZoneCounts(sampleEvents);
+  const sampleEvents = keeperEvents.filter((e) => !isRealEvent(e));
   const penaltyCounts = samplePenaltyCounts(sampleEvents);
-  const realPenCounts = realPenaltyCounts(events.filter(isRealEvent));
-  const realPenaltyClips = events.filter((e) => isRealEvent(e) && e.action === "penal" && !e.tags.includes("repeticion"));
-  const fkCounts = sampleFreeKickCounts(sampleEvents);
-  const activeZone: DropZone | null = (() => {
-    if (!selected.length) return null;
-    const zones = new Set(selected.map(dropZoneForAction).filter((z): z is DropZone => Boolean(z)));
-    return zones.size === 1 ? [...zones][0] : null;
-  })();
-
-  function selectZone(zone: DropZone | null) {
-    setGoalCell(null);
-    setFkCell(null);
-    if (!zone) {
-      setParams({ actions: null });
-      return;
-    }
-    if (activeZone === zone) {
-      setParams({ actions: null });
-      return;
-    }
-    setParams({ category: "pelota_parada", actions: actionsForDropZone(zone).join(","), players: null });
-  }
 
   function selectGoal(cell: GoalCell | null) {
     const next = cell === goalCell ? null : cell;
     setGoalCell(next);
-    setFkCell(null);
-    setParams({ category: "arqueros", actions: next ? "penal" : null, players: null });
+    setParams({ actions: next ? "penal" : null, players: null });
   }
-
-  function selectFk(cell: FkCell | null) {
-    const next = cell === fkCell ? null : cell;
-    setFkCell(next);
-    setGoalCell(null);
-    setParams({ category: "pelota_parada", actions: next ? "tiro_libre_frontal" : null, players: null });
-  }
-
 
   const maps = (
       <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
         <div className="card p-4">
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h4 className="text-[13px] font-bold">Zonas de caída · pelota parada</h4>
-            <span className="st lav">{SAMPLE_LABEL}</span>
-          </div>
-          <DropZoneMap counts={zoneCounts} active={activeZone} onSelect={selectZone} />
-          <p className="text-[10.5px] text-[#8A8A98] mt-2">Clic en una zona para filtrar las acciones de muestra. Los clips reales no tienen zona etiquetada.</p>
-        </div>
-        <div className="card p-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
             <h4 className="text-[13px] font-bold">¿Dónde patearon los penales?</h4>
             <span className="st lav">Muestra · ilustrativo</span>
           </div>
-          <GoalMap counts={penaltyCounts} active={goalCell} onSelect={selectGoal} realCounts={realPenCounts} />
+          <GoalMap counts={penaltyCounts} active={goalCell} onSelect={selectGoal} />
           <p className="text-[10.5px] text-[#8A8A98] mt-2">
             {goalCell
               ? `${GOAL_CELLS.find((c) => c.id === goalCell)?.label}: ${penaltyCounts[goalCell] ?? 0} remates de muestra.`
               : "Tres penales de muestra anotados a partir del detalle escrito (lavanda). Clic en una zona para filtrar."}
           </p>
-          <div data-match="arg" className="mt-2 rounded-[9px] border border-[var(--ma-line)] bg-[var(--ma-soft)] px-2.5 py-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="match-tag">Real · Argentina–Benín</span>
-              <span className="text-[11px] font-semibold text-[#EDEDF2]">Penal de Messi (70:21)</span>
-            </div>
-            <p className="text-[10.5px] text-[#C4C4CF] mt-1 leading-snug">
-              {Object.keys(realPenCounts).length
-                ? "Zona etiquetada a mano por Pulso Fútbol desde el video."
-                : "Sin zona etiquetada: en las tomas disponibles no queda inequívoco hacia qué lado fue la pelota, y no se adivina."}{" "}
-              {realPenaltyClips[0] ? (
-                <Link href={`/player?id=${realPenaltyClips[0].id}`} className="underline text-[var(--ma)]">
-                  Ver el clip →
-                </Link>
-              ) : null}
-            </p>
-          </div>
-        </div>
-        <div className="card p-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-            <h4 className="text-[13px] font-bold">¿Adónde van las faltas directas?</h4>
-            <span className="st lav">Muestra · ilustrativo</span>
-          </div>
-          <FreeKickMap counts={fkCounts} active={fkCell} onSelect={selectFk} />
-          <p className="text-[10.5px] text-[#8A8A98] mt-2">
-            {fkCell
-              ? `${FK_CELLS.find((c) => c.id === fkCell)?.label}: ${fkCounts[fkCell] ?? 0} tiro(s) libre(s) de muestra.`
-              : "Dos tiros libres frontales de muestra (ilustrativo, no real). Los tiros libres reales de Messi no tienen zona etiquetada: la toma abierta no muestra el destino."}
-          </p>
-          <p className="text-[10.5px] text-[#C9C3FF] mt-1">Las zonas son una guía; el criterio final es del cuerpo técnico.</p>
         </div>
       </div>
   );
@@ -273,7 +140,7 @@ export function ClipsBoard() {
         <div>
           <h1 className="text-[21px] font-bold tracking-tight">Biblioteca de clips</h1>
           <p className="text-[11.5px] text-[#8A8A98] mt-1">
-            {events.filter(isRealEvent).length} clips reales en {REAL_BLOCKS.length} partidos ({REAL_BLOCKS.map((b) => b.short).join(" · ")}) + {events.filter((e) => !isRealEvent(e)).length} jugadas de muestra
+            {keeperEvents.filter(isRealEvent).length} clips reales de arqueros en {REAL_BLOCKS.length} partidos ({REAL_BLOCKS.map((b) => b.short).join(" · ")}) + {keeperEvents.filter((e) => !isRealEvent(e)).length} jugadas de muestra
           </p>
         </div>
         <form
@@ -294,115 +161,70 @@ export function ClipsBoard() {
       </div>
 
       <div className="card px-3 py-2.5 flex flex-col gap-2" data-testid="clips-filters">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="inline-flex rounded-full border border-[#2e2e3a] p-[2px] gap-[2px]" role="group" aria-label="Ámbito" data-testid="clips-scope">
-            {SCOPES.map((sc) => {
-              const on = category === sc.id;
-              return (
-                <button
-                  key={sc.id}
-                  type="button"
-                  aria-pressed={on}
-                  data-scope={sc.id}
-                  className={`chip !border-transparent ${on ? "on" : "!bg-transparent"}`}
-                  onClick={() => {
-                    setGoalCell(null);
-                    setFkCell(null);
-                    setCategory(sc.id);
-                  }}
-                >
-                  {sc.label}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Partidos reales y arquero">
-            {REAL_BLOCKS.map((b) => (
-              <button
-                key={b.match.id}
-                type="button"
-                aria-pressed={matchFilter === b.match.id}
-                className={`chip tag match-chip${matchFilter === b.match.id ? " on" : ""}`}
-                data-match={matchAccent(b.match.id)}
-                onClick={() => setParams({ match: matchFilter === b.match.id ? null : b.match.id, fuente: null })}
-              >
-                <span className="match-dot" />
-                Real · {b.short}
-              </button>
-            ))}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Partidos reales y arquero">
+          <button
+            type="button"
+            className={`chip${noFilters ? " on" : ""}`}
+            aria-pressed={noFilters}
+            data-testid="clips-all"
+            onClick={() => {
+              setGoalCell(null);
+              setQDraft("");
+              setParams({ actions: null, players: null, match: null, fuente: null, q: null, category: null });
+            }}
+          >
+            Todos
+          </button>
+          {REAL_BLOCKS.map((b) => (
             <button
+              key={b.match.id}
               type="button"
-              aria-pressed={players.includes(DIBU_ID)}
-              className={`chip tag${players.includes(DIBU_ID) ? " on" : ""}`}
-              onClick={() => setParams({ players: players.includes(DIBU_ID) ? null : DIBU_ID })}
+              aria-pressed={matchFilter === b.match.id}
+              className={`chip tag match-chip${matchFilter === b.match.id ? " on" : ""}`}
+              data-match={matchAccent(b.match.id)}
+              onClick={() => setParams({ match: matchFilter === b.match.id ? null : b.match.id, fuente: null })}
             >
-              Dibu Martínez
+              <span className="match-dot" />
+              Real · {b.short}
             </button>
-            {sourceReal ? (
-              <button type="button" className="chip on" onClick={() => setParams({ fuente: null })}>
-                Solo partidos reales <span className="opacity-60 text-[10px]">✕</span>
-              </button>
-            ) : null}
-            {players
-              .filter((id) => id !== DIBU_ID)
-              .map((id) => {
-                const p = playerById(id);
-                return p ? (
-                  <button key={id} type="button" className="chip tag on" onClick={() => setParams({ players: players.filter((x) => x !== id).join(",") || null })}>
-                    {displaySetPieceText(p.displayName)} <span className="opacity-60 text-[10px]">✕</span>
-                  </button>
-                ) : null;
-              })}
-          </div>
+          ))}
+          <button
+            type="button"
+            aria-pressed={players.includes(DIBU_ID)}
+            className={`chip tag${players.includes(DIBU_ID) ? " on" : ""}`}
+            onClick={() => setParams({ players: players.includes(DIBU_ID) ? null : DIBU_ID })}
+          >
+            Dibu Martínez
+          </button>
+          {sourceReal ? (
+            <button type="button" className="chip on" onClick={() => setParams({ fuente: null })}>
+              Solo partidos reales <span className="opacity-60 text-[10px]">✕</span>
+            </button>
+          ) : null}
+          {players
+            .filter((id) => id !== DIBU_ID)
+            .map((id) => {
+              const p = playerById(id);
+              return p ? (
+                <button key={id} type="button" className="chip tag on" onClick={() => setParams({ players: players.filter((x) => x !== id).join(",") || null })}>
+                  {p.displayName} <span className="opacity-60 text-[10px]">✕</span>
+                </button>
+              ) : null;
+            })}
         </div>
 
-        {category !== "pelota_parada" ? (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Jugadas de arqueros" data-testid="clips-arqueros-filters">
-            <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase mr-1">Arqueros</span>
-            {ARQUERO_ACTIONS.map((action) => {
-              const on = selected.includes(action);
-              return (
-                <button key={action} type="button" aria-pressed={on} className={`chip${on ? " tag on" : ""}`} onClick={() => toggleAction(action)}>
-                  {ACTION_LABEL[action]}
-                  {on ? <span className="opacity-60 text-[10px]">✕</span> : null}
-                </button>
-              );
-            })}
-            {category === "all" || ppFilterActive ? (
-              <button
-                type="button"
-                className="chip"
-                aria-expanded={showPpFilters}
-                aria-controls="clips-pp-filters"
-                data-testid="clips-more-filters"
-                onClick={() => setMoreOpen((v) => !v)}
-              >
-                Más filtros de pelota parada
-                {ppSelectedCount ? ` · ${ppSelectedCount}` : ""}
-                <span aria-hidden className="opacity-70">{showPpFilters ? "▴" : "▾"}</span>
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Jugadas de arqueros" data-testid="clips-arqueros-filters">
+          <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase mr-1">Jugada</span>
+          {ARQUERO_ACTIONS.map((action) => {
+            const on = selected.includes(action);
+            return (
+              <button key={action} type="button" aria-pressed={on} className={`chip${on ? " tag on" : ""}`} onClick={() => toggleAction(action)}>
+                {ACTION_LABEL[action]}
+                {on ? <span className="opacity-60 text-[10px]">✕</span> : null}
               </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        {showPpFilters ? (
-          <div id="clips-pp-filters" className="flex flex-col gap-1.5 pt-2 border-t border-[#24242E]" data-testid="clips-pp-filters">
-            {PP_GROUPS.map((g) => (
-              <div key={g.id} className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Pelota parada · ${g.label}`}>
-                <span className="text-[9.5px] tracking-[1.1px] text-[#6E6E7C] font-bold uppercase mr-1 w-full sm:w-[118px] sm:flex-none">{g.label}</span>
-                {g.items.map(({ action, label }) => {
-                  const on = selected.includes(action);
-                  return (
-                    <button key={`${g.id}-${action}`} type="button" aria-pressed={on} className={`chip${on ? " tag on" : ""}`} onClick={() => toggleAction(action)}>
-                      {label}
-                      {on ? <span className="opacity-60 text-[10px]">✕</span> : null}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        ) : null}
+            );
+          })}
+        </div>
       </div>
 
       {(() => {
@@ -410,7 +232,6 @@ export function ClipsBoard() {
         const sampleClips = filtered.filter((e) => {
           if (isRealEvent(e)) return false;
           if (goalCell && goalCellForSampleEvent(e) !== goalCell) return false;
-          if (fkCell && fkCellForSampleEvent(e) !== fkCell) return false;
           return true;
         });
         return (
@@ -429,9 +250,9 @@ export function ClipsBoard() {
                         <h2 className="match-name">{splitMatchLabel(block.heading).name}</h2>
                         {splitMatchLabel(block.heading).date ? <span className="match-date">{splitMatchLabel(block.heading).date}</span> : null}
                       </div>
-                      <p className="text-[10.5px] text-[#A9A9B6] mt-1.5">{displaySetPieceText(block.subheading)} · {block.notice}</p>
+                      <p className="text-[10.5px] text-[#A9A9B6] mt-1.5">{KEEPER_SUBHEADING[block.match.id] ?? block.subheading} · {block.notice}</p>
                     </div>
-                    <span className="match-tag">{blockClips.length} clips</span>
+                    <span className="match-tag">{blockClips.length} {blockClips.length === 1 ? "clip" : "clips"}</span>
                   </div>
                   <div className="flex text-[9.5px] tracking-[1px] text-[#6E6E7C] font-bold px-3.5 py-2.5 border-b border-[#24242E]">
                     <span className="w-[92px] mr-[13px]">CLIP</span>
@@ -473,7 +294,7 @@ export function ClipsBoard() {
 
             <div className="flex justify-between text-[10.5px] text-[#6E6E7C] flex-wrap gap-2">
               <span>
-                Mostrando {filtered.length} de {events.length} clips
+                Mostrando {realClips.length + sampleClips.length} de {keeperEvents.length} clips de arqueros
                 {realClips.length ? ` · ${realClips.length} reales` : ""}
                 {sampleClips.length ? ` · ${sampleClips.length} de muestra` : ""}
               </span>
@@ -490,7 +311,7 @@ function ClipRow({ clip, active }: { clip: EventClip; active: boolean }) {
   const player = playerById(clip.playerId);
   const match = matchById(clip.matchId);
   const dur = `0:${clip.clipDurationSeconds.toString().padStart(2, "0").slice(-2)}`;
-  const accent = clip.category === "pelota_parada" ? "lavender" : "lime";
+  const accent = "lime";
   return (
     <Link
       href={`/player?id=${clip.id}`}
@@ -498,21 +319,17 @@ function ClipRow({ clip, active }: { clip: EventClip; active: boolean }) {
     >
       <PitchThumb accent={accent} duration={dur} />
       <div className="flex-1 min-w-0">
-        <div className="text-[12.8px] font-semibold truncate">{displaySetPieceText(clip.title)}</div>
+        <div className="text-[12.8px] font-semibold truncate">{clip.title.replace(/^ABP · penal/i, "Penal")}</div>
         <div className="text-[10.8px] text-[#8A8A98] mt-[3px]">
-          {player ? displaySetPieceText(player.displayName) : ""} · {match?.label} · {clip.period === "1T" ? "1.º tiempo" : "2.º tiempo"}
+          {player?.displayName ?? ""} · {match?.label} · {clip.period === "1T" ? "1.º tiempo" : "2.º tiempo"}
           {originalTimecode(clip) ? ` · video ${originalTimecode(clip)}` : ""}
         </div>
         <div className="flex gap-1.5 mt-1.5 flex-wrap">
           {isRealEvent(clip) ? <span className="tg">Real</span> : <span className="tg lav">Muestra</span>}
           {clip.tags.includes("repeticion") ? <span className="tg amb">Repetición</span> : null}
-          <span className={accent === "lavender" ? "tg lav" : "tg"}>{ACTION_SHORT[clip.action]}</span>
+          <span className="tg">{ACTION_SHORT[clip.action]}</span>
           {clip.pressure ? <span className="tg amb">Bajo presión</span> : null}
-          {isRealEvent(clip) ? null : dropZoneForAction(clip.action) ? (
-            <span className="tg lav">{DROP_ZONE_LABEL[dropZoneForAction(clip.action)!]}</span>
-          ) : fkCellForSampleEvent(clip) ? (
-            <span className="tg lav">{FK_CELLS.find((c) => c.id === fkCellForSampleEvent(clip))?.label}</span>
-          ) : goalCellForSampleEvent(clip) ? (
+          {!isRealEvent(clip) && goalCellForSampleEvent(clip) ? (
             <span className="tg lav">{GOAL_CELLS.find((c) => c.id === goalCellForSampleEvent(clip))?.label}</span>
           ) : null}
         </div>

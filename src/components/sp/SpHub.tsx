@@ -182,7 +182,7 @@ export function SpHub({
       <div className="card p-4 flex flex-col gap-2">
         <h4 className="text-[13px] font-bold">Ya en la demo</h4>
         <ul className="text-[12px] text-[#C4C4CF] list-disc pl-5 flex flex-col gap-1">
-          <li><Link className="text-[#c9c3ff] underline" href="/clips?category=pelota_parada">Partido real Argentina–Benín: mapas de penales y tiros libres con clips</Link></li>
+          <li><Link className="text-[#c9c3ff] underline" href="/pelota-parada">Pelota parada: resumen del módulo</Link></li>
           <li><Link className="text-[#c9c3ff] underline" href="/rivales">Análisis del rival (datos de muestra): cómo se ve la pelota parada con un feed de eventos</Link></li>
         </ul>
       </div>

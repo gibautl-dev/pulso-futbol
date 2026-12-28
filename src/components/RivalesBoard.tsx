@@ -59,7 +59,7 @@ export function RivalesBoard() {
               </div>
             );
           })}
-          <Link href="/clips?category=pelota_parada&actions=corner_contra_cerrado,corner_contra_abierto,corner_contra_corto,corner_contra_primer_palo,corner_contra_segundo_palo" className="cta self-start mt-1">
+          <Link href="/pelota-parada" className="cta self-start mt-1">
             Ver {sampleCornerClips} clips de córners en contra (muestra) →
           </Link>
         </div>
