@@ -12,17 +12,17 @@ export const FILTER_GROUPS: FilterGroup[] = [
       { id: "duelos", label: "Duelos y salidas del arco", actions: ["atajada_mano_a_mano", "salida_pies"] },
       { id: "centros", label: "Centros", actions: ["salida_aerea"] },
       { id: "pies", label: "Juego con los pies", actions: ["distribucion_presion"] },
-      { id: "penales", label: "ABP · Penal", actions: ["penal"] },
+      { id: "penales", label: "Penal", actions: ["penal"] },
       { id: "goles_recibidos", label: "Goles recibidos", actions: ["gol_recibido"] },
     ],
   },
   {
     id: "pelota_parada",
-    label: "ABP (balón parado)",
+    label: "Pelota parada",
     subgroups: [
       {
         id: "corners_favor",
-        label: "ABP ofensivo · córners",
+        label: "Córners ofensivos",
         actions: [
           "corner_favor_cerrado",
           "corner_favor_abierto",
@@ -34,7 +34,7 @@ export const FILTER_GROUPS: FilterGroup[] = [
       },
       {
         id: "corners_contra",
-        label: "ABP defensivo · córners",
+        label: "Córners defensivos",
         actions: [
           "corner_contra_cerrado",
           "corner_contra_abierto",
@@ -43,7 +43,7 @@ export const FILTER_GROUPS: FilterGroup[] = [
           "corner_contra_segundo_palo",
         ],
       },
-      { id: "tiros_libres", label: "Faltas (centradas / laterales)", actions: ["tiro_libre_lateral", "tiro_libre_frontal"] },
+      { id: "tiros_libres", label: "Tiros libres", actions: ["tiro_libre_lateral", "tiro_libre_frontal"] },
       { id: "penales_favor", label: "Penal", actions: ["penal"] },
       { id: "marcas", label: "Defensa del espacio / marca", actions: ["marca_zona"] },
     ],
@@ -57,20 +57,20 @@ export const ACTION_LABEL: Record<ActionKey, string> = {
   salida_aerea: "Centros · aéreos",
   salida_pies: "Salida del arco · a los pies",
   distribucion_presion: "Juego con los pies",
-  penal: "ABP · Penal",
-  corner_favor_cerrado: "ABP ofensivo · córner cerrado",
-  corner_favor_abierto: "ABP ofensivo · córner abierto",
-  corner_favor_corto: "ABP ofensivo · córner corto",
-  corner_favor_primer_palo: "ABP ofensivo · córner primer palo",
-  corner_favor_segundo_palo: "ABP ofensivo · córner segundo palo",
-  corner_favor_centro: "ABP ofensivo · córner centro al área",
-  corner_contra_cerrado: "ABP defensivo · córner cerrado",
-  corner_contra_abierto: "ABP defensivo · córner abierto",
-  corner_contra_corto: "ABP defensivo · córner corto",
-  corner_contra_primer_palo: "ABP defensivo · córner primer palo",
-  corner_contra_segundo_palo: "ABP defensivo · córner segundo palo",
-  tiro_libre_lateral: "ABP · falta lateral",
-  tiro_libre_frontal: "ABP · falta centrada (frontal)",
+  penal: "Penal",
+  corner_favor_cerrado: "Córner ofensivo · cerrado",
+  corner_favor_abierto: "Córner ofensivo · abierto",
+  corner_favor_corto: "Córner ofensivo · corto",
+  corner_favor_primer_palo: "Córner ofensivo · primer palo",
+  corner_favor_segundo_palo: "Córner ofensivo · segundo palo",
+  corner_favor_centro: "Córner ofensivo · centro al área",
+  corner_contra_cerrado: "Córner defensivo · cerrado",
+  corner_contra_abierto: "Córner defensivo · abierto",
+  corner_contra_corto: "Córner defensivo · corto",
+  corner_contra_primer_palo: "Córner defensivo · primer palo",
+  corner_contra_segundo_palo: "Córner defensivo · segundo palo",
+  tiro_libre_lateral: "Tiro libre lateral",
+  tiro_libre_frontal: "Tiro libre frontal",
   marca_zona: "Defensa del espacio / marca",
   gol_recibido: "Gol recibido",
 };
@@ -83,19 +83,19 @@ export const ACTION_SHORT: Record<ActionKey, string> = {
   salida_pies: "Salidas del arco",
   distribucion_presion: "Juego con los pies",
   penal: "Penal",
-  corner_favor_cerrado: "ABP ofensivo",
-  corner_favor_abierto: "ABP ofensivo",
-  corner_favor_corto: "ABP ofensivo",
-  corner_favor_primer_palo: "ABP ofensivo",
-  corner_favor_segundo_palo: "ABP ofensivo",
-  corner_favor_centro: "ABP ofensivo",
-  corner_contra_cerrado: "ABP defensivo",
-  corner_contra_abierto: "ABP defensivo",
-  corner_contra_corto: "ABP defensivo",
-  corner_contra_primer_palo: "ABP defensivo",
-  corner_contra_segundo_palo: "ABP defensivo",
-  tiro_libre_lateral: "Faltas",
-  tiro_libre_frontal: "Faltas",
+  corner_favor_cerrado: "Córner ofensivo",
+  corner_favor_abierto: "Córner ofensivo",
+  corner_favor_corto: "Córner ofensivo",
+  corner_favor_primer_palo: "Córner ofensivo",
+  corner_favor_segundo_palo: "Córner ofensivo",
+  corner_favor_centro: "Córner ofensivo",
+  corner_contra_cerrado: "Córner defensivo",
+  corner_contra_abierto: "Córner defensivo",
+  corner_contra_corto: "Córner defensivo",
+  corner_contra_primer_palo: "Córner defensivo",
+  corner_contra_segundo_palo: "Córner defensivo",
+  tiro_libre_lateral: "Tiro libre lateral",
+  tiro_libre_frontal: "Tiro libre frontal",
   marca_zona: "Defensa del espacio",
   gol_recibido: "Gol recibido",
 };
@@ -122,4 +122,22 @@ export function actionLabelFor(ev: Pick<EventClip, "action" | "tags" | "pressure
   if (ev.action !== "distribucion_presion") return ACTION_LABEL[ev.action];
   const v = feetVariant(ev);
   return ["Juego con los pies", v.distancia ? "pase " + v.distancia : null, v.presion ? "con presión" : "sin presión"].filter(Boolean).join(" · ");
+}
+
+/**
+ * Texto visible de un título o nombre guardado con el rótulo viejo "ABP" como paraguas.
+ * Metodología del E.A.: se distingue Córner, Tiro libre, Penal y ABP (solo lo que no es ninguna de esas).
+ * No modifica los datos: solo la presentación.
+ */
+export function displaySetPieceText(text: string): string {
+  return text
+    .replace(/^ABP defensivo · córner /i, "Córner defensivo · ")
+    .replace(/^ABP ofensivo · córner /i, "Córner ofensivo · ")
+    .replace(/^ABP · falta lateral$/i, "Tiro libre lateral")
+    .replace(/^ABP · falta centrada \(frontal\)$/i, "Tiro libre frontal")
+    .replace(/^ABP · penal/i, "Penal")
+    .replace(/ · ABP ofensivo$/i, " · pelota parada ofensiva")
+    .replace(/ · ABP defensivo$/i, " · pelota parada defensiva")
+    .replace(/ABP ofensivo/gi, "pelota parada ofensiva")
+    .replace(/ABP defensivo/gi, "pelota parada defensiva");
 }
